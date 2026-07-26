@@ -1,0 +1,134 @@
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy import desc, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from weather_backend.config import settings
+from weather_backend.database import get_session
+from weather_backend.models import ExternalWeatherSnapshot, RevokedToken, WeatherSnapshot
+from weather_backend.schemas import (
+    GoogleLoginIn,
+    PasswordLoginIn,
+    TokenOut,
+    WeatherSnapshotOut,
+)
+from weather_backend.security import (
+    bearer_scheme,
+    create_access_token,
+    decode_bearer_credentials,
+    ensure_token_not_revoked,
+    get_current_user,
+    token_expiration,
+    token_subject,
+    verify_password_credentials,
+    verify_google_id_token,
+)
+
+app = FastAPI(title="Smart Watering Weather API", version="2.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+
+def _snapshot_out(
+    snapshot: WeatherSnapshot,
+    external_snapshot: ExternalWeatherSnapshot | None = None,
+) -> WeatherSnapshotOut:
+    return WeatherSnapshotOut(
+        id=snapshot.id,
+        temp=snapshot.temperature,
+        hum=snapshot.humidity,
+        external_hum=external_snapshot.humidity if external_snapshot is not None else None,
+        external_temp=external_snapshot.temperature if external_snapshot is not None else None,
+        metric_timestamp=snapshot.source_timestamp_epoch,
+        external_metric_timestamp=(
+            external_snapshot.source_timestamp_epoch if external_snapshot is not None else None
+        ),
+        captured_at=snapshot.captured_at,
+        external_captured_at=(
+            external_snapshot.captured_at if external_snapshot is not None else None
+        ),
+    )
+
+
+async def _latest_external_snapshot(
+    session: AsyncSession,
+) -> ExternalWeatherSnapshot | None:
+    result = await session.execute(
+        select(ExternalWeatherSnapshot)
+        .order_by(desc(ExternalWeatherSnapshot.captured_at))
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
+@app.get("/health")
+async def health() -> dict:
+    return {"status": "ok"}
+
+
+@app.post("/auth/google", response_model=TokenOut)
+async def login_with_google(payload: GoogleLoginIn) -> TokenOut:
+    user_info = verify_google_id_token(payload.id_token)
+    token, expires_in = create_access_token(
+        subject=user_info["sub"],
+        email=user_info.get("email"),
+    )
+    return TokenOut(access_token=token, expires_in=expires_in)
+
+
+@app.post("/auth/password", response_model=TokenOut)
+async def login_with_password(
+    payload: PasswordLoginIn,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> TokenOut:
+    user_info = await verify_password_credentials(session, payload.username, payload.password)
+    token, expires_in = create_access_token(
+        subject=user_info["sub"],
+        email=user_info.get("email"),
+    )
+    return TokenOut(access_token=token, expires_in=expires_in)
+
+
+@app.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> None:
+    payload = decode_bearer_credentials(credentials)
+    await ensure_token_not_revoked(session, payload)
+    session.add(
+        RevokedToken(
+            jti=payload["jti"],
+            subject=token_subject(payload),
+            expires_at=token_expiration(payload),
+        )
+    )
+    await session.commit()
+
+
+@app.get("/api/v1/weather/latest", response_model=WeatherSnapshotOut)
+async def latest_weather(
+    _: Annotated[dict, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> WeatherSnapshotOut:
+    result = await session.execute(
+        select(WeatherSnapshot)
+        .order_by(desc(WeatherSnapshot.captured_at))
+        .limit(1)
+    )
+    snapshot = result.scalar_one_or_none()
+    if snapshot is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No weather snapshots have been captured yet",
+        )
+    return _snapshot_out(snapshot, await _latest_external_snapshot(session))

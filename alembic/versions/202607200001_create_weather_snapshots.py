@@ -1,0 +1,37 @@
+"""create weather snapshots
+
+Revision ID: 202607200001
+Revises:
+Create Date: 2026-07-20 00:00:00.000000
+"""
+
+from typing import Sequence, Union
+
+import sqlalchemy as sa
+from alembic import op
+
+revision: str = "202607200001"
+down_revision: Union[str, None] = None
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
+
+
+def upgrade() -> None:
+    op.create_table(
+        "weather_snapshots",
+        sa.Column("id", sa.Integer(), nullable=False),
+        sa.Column("temperature", sa.Float(), nullable=True),
+        sa.Column("humidity", sa.Float(), nullable=True),
+        sa.Column("source_timestamp", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("captured_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("raw", sa.JSON(), nullable=False),
+        sa.PrimaryKeyConstraint("id"),
+    )
+    op.create_index("ix_weather_snapshots_captured_at", "weather_snapshots", ["captured_at"])
+    op.create_index("ix_weather_snapshots_source_timestamp", "weather_snapshots", ["source_timestamp"])
+
+
+def downgrade() -> None:
+    op.drop_index("ix_weather_snapshots_source_timestamp", table_name="weather_snapshots")
+    op.drop_index("ix_weather_snapshots_captured_at", table_name="weather_snapshots")
+    op.drop_table("weather_snapshots")

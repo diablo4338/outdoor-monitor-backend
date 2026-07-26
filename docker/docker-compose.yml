@@ -1,0 +1,82 @@
+name: weather
+
+services:
+  migrate:
+    image: ${REGISTRY_LOGIN}/${IMAGE_NAME:-weather-backend}-migrate:${TAG:-latest}
+    restart: "no"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite+aiosqlite:////app/data/weather.db}
+    volumes:
+      - weather-data:/app/data
+
+  api:
+    image: ${REGISTRY_LOGIN}/${IMAGE_NAME:-weather-backend}-api:${TAG:-latest}
+    container_name: weather-backend-api
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: ${DATABASE_URL:-sqlite+aiosqlite:////app/data/weather.db}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-43200}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+      GOOGLE_ALLOWED_EMAILS: ${GOOGLE_ALLOWED_EMAILS:-}
+    volumes:
+      - weather-data:/app/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  snapshot-worker:
+    image: ${REGISTRY_LOGIN}/${IMAGE_NAME:-weather-backend}-worker:${TAG:-latest}
+    container_name: weather-backend-snapshot-worker
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite+aiosqlite:////app/data/weather.db}
+      PROMETHEUS_BASE_URL: ${PROMETHEUS_BASE_URL}
+      PROMETHEUS_TEMP_QUERY: ${PROMETHEUS_TEMP_QUERY:-esp32_outdoor_sensor_temp[90m]}
+      PROMETHEUS_HUMIDITY_QUERY: ${PROMETHEUS_HUMIDITY_QUERY:-esp32_outdoor_sensor_humidity[90m]}
+      SNAPSHOT_INTERVAL_SECONDS: ${SNAPSHOT_INTERVAL_SECONDS:-30}
+      PROMETHEUS_TIMEOUT_SECONDS: ${PROMETHEUS_TIMEOUT_SECONDS:-5}
+    volumes:
+      - weather-data:/app/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  external-snapshot-worker:
+    image: ${REGISTRY_LOGIN}/${IMAGE_NAME:-weather-backend}-worker:${TAG:-latest}
+    container_name: weather-backend-external-snapshot-worker
+    restart: unless-stopped
+    command: ["python", "-m", "weather_backend.external_worker"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite+aiosqlite:////app/data/weather.db}
+      PROMETHEUS_BASE_URL: ${PROMETHEUS_BASE_URL}
+      PROMETHEUS_EXTERNAL_TEMP_QUERY: ${PROMETHEUS_EXTERNAL_TEMP_QUERY:-esp32_outdoor_sensor_external_temp[90m]}
+      PROMETHEUS_EXTERNAL_HUMIDITY_QUERY: ${PROMETHEUS_EXTERNAL_HUMIDITY_QUERY:-esp32_outdoor_sensor_external_humidity[90m]}
+      EXTERNAL_SNAPSHOT_INTERVAL_SECONDS: ${EXTERNAL_SNAPSHOT_INTERVAL_SECONDS:-30}
+      PROMETHEUS_TIMEOUT_SECONDS: ${PROMETHEUS_TIMEOUT_SECONDS:-5}
+    volumes:
+      - weather-data:/app/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  cli:
+    image: ${REGISTRY_LOGIN}/${IMAGE_NAME:-weather-backend}-cli:${TAG:-latest}
+    container_name: weather-backend-cli
+    restart: unless-stopped
+    entrypoint: ["sleep", "infinity"]
+    stdin_open: true
+    tty: true
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite+aiosqlite:////app/data/weather.db}
+    volumes:
+      - weather-data:/app/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  weather-data:

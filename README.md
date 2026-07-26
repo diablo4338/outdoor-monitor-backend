@@ -1,0 +1,122 @@
+# Weather backend
+
+Backend for `weather.smart-watering.org`.
+
+## Run
+
+Create `docker/.env` from `docker/.env.example`, change secrets and Google OAuth client IDs, then run:
+
+```bash
+make up-build
+```
+
+Docker files live in `docker/`:
+
+- `docker/Dockerfile.api`
+- `docker/Dockerfile.worker`
+- `docker/Dockerfile.migrate`
+- `docker/Dockerfile.cli`
+- `docker/docker-compose.yml`
+- `docker/docker-compose.build.yml`
+
+For Portainer, deploy `docker/docker-compose.yml` as the stack compose file. It contains only runtime image references and no build sections.
+Set image variables in `docker/.env` or Portainer stack variables, for example:
+
+```env
+REGISTRY_LOGIN=team
+IMAGE_NAME=weather-backend
+TAG=1.0.0
+```
+
+The compose file builds image names from `REGISTRY_LOGIN` and `IMAGE_NAME`, then appends service suffixes: `-api`, `-worker`, `-migrate`, `-cli`.
+
+Services:
+
+- `weather-data` Docker volume stores the SQLite database file at `/app/data/weather.db`.
+- `migrate` applies Alembic migrations before app services start.
+- `snapshot-worker` reads Prometheus every `SNAPSHOT_INTERVAL_SECONDS` seconds and writes snapshots.
+- `external-snapshot-worker` reads external sensor metrics every
+  `EXTERNAL_SNAPSHOT_INTERVAL_SECONDS` seconds and writes external snapshots.
+- `api` exposes HTTP JSON API on `API_PORT`.
+- `cli` stays idle for Portainer Console access and manages password-auth users.
+
+Manage users through Portainer:
+
+1. Open the deployed stack.
+2. Open the `cli` container.
+3. Open Console.
+4. Run one of these commands:
+
+```bash
+python -m cli
+python -m cli add alice
+python -m cli list
+python -m cli delete alice
+```
+
+Manage users locally:
+
+```bash
+make cli
+```
+
+Or run a direct command:
+
+```bash
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec cli python -m cli add alice
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec cli python -m cli list
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec cli python -m cli delete alice
+```
+
+Build and publish service images:
+
+```bash
+make publish REGISTRY_LOGIN=team IMAGE_NAME=weather-backend TAG=1.0.0
+```
+
+Run from already published images:
+
+```bash
+make pull
+make up
+```
+
+Run backend tests:
+
+```bash
+pip install -r requirements-dev.txt
+make test
+```
+
+Use `make test PYTHON=/path/to/python` if the virtualenv is elsewhere.
+
+## API
+
+- `GET /health`
+- `POST /auth/google` with body `{"id_token":"..."}` returns backend JWT.
+- `POST /auth/password` with body `{"username":"...","password":"..."}` returns backend JWT.
+- `POST /auth/logout` requires `Authorization: Bearer <jwt>` and revokes the current token.
+- `GET /api/v1/weather/latest` requires `Authorization: Bearer <jwt>` and returns the latest primary snapshot with `temp`/`hum`
+  and the latest external sensor snapshot as `external_temp`/`external_hum`. `captured_at` and
+  `external_captured_at` identify snapshot records and determine which records are latest.
+  `metric_timestamp` and `external_metric_timestamp` are optional source metadata intended only
+  for display.
+
+## Android
+
+The app has two API environments:
+
+- `DEBUG_API_BASE_URL`
+- `RELEASE_API_BASE_URL`
+
+The app reads build values from `MyApplication/local.properties`, environment variables, or `-P...` Gradle properties. `local.properties` is ignored by git. See `MyApplication/local.properties.example`.
+
+```bash
+./gradlew assembleDebug \
+  -PDEBUG_API_BASE_URL=http://your-backend-host:8000 \
+  -PRELEASE_API_BASE_URL=https://weather.smart-watering.org \
+  -PGOOGLE_WEB_CLIENT_ID=your-web-client-id.apps.googleusercontent.com \
+  -PPOLL_INTERVAL_SECONDS=10
+```
+
+Allowed Google accounts are enforced only by the backend with `GOOGLE_ALLOWED_EMAILS`.

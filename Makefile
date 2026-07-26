@@ -1,0 +1,119 @@
+ROOT_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+
+-include $(ROOT_DIR)/docker/.env
+
+REGISTRY_LOGIN ?=
+IMAGE_NAME ?= weather-backend
+TAG ?= latest
+PLATFORM ?= linux/amd64
+PYTHON ?= $(ROOT_DIR)/.venv/Scripts/python.exe
+COMPOSE_PROJECT ?= weather
+
+PUBLISH_IMAGE_BASE := $(if $(REGISTRY_LOGIN),$(REGISTRY_LOGIN)/$(IMAGE_NAME),$(IMAGE_NAME))
+API_IMAGE := $(PUBLISH_IMAGE_BASE)-api
+WORKER_IMAGE := $(PUBLISH_IMAGE_BASE)-worker
+MIGRATE_IMAGE := $(PUBLISH_IMAGE_BASE)-migrate
+CLI_IMAGE := $(PUBLISH_IMAGE_BASE)-cli
+
+COMPOSE_ENV_FILE ?= $(ROOT_DIR)/docker/.env
+COMPOSE_FILE ?= $(ROOT_DIR)/docker/docker-compose.yml
+COMPOSE_BUILD_FILE ?= $(ROOT_DIR)/docker/docker-compose.build.yml
+COMPOSE ?= docker compose -p $(COMPOSE_PROJECT) --env-file $(COMPOSE_ENV_FILE) -f $(COMPOSE_FILE)
+COMPOSE_BUILD ?= $(COMPOSE) -f $(COMPOSE_BUILD_FILE)
+CLI_SERVICE ?= cli
+
+.PHONY: help test build build-api build-worker build-migrate build-cli push push-api push-worker push-migrate push-cli publish build-push compose-build up up-build pull down restart logs ps migrate cli cli-list
+
+help:
+	@printf '%s\n' \
+		'Targets:' \
+		'  test           Run backend tests' \
+		'  build          Build all service images' \
+		'  build-api      Build API image' \
+		'  build-worker   Build snapshot worker image' \
+		'  build-migrate  Build migration image' \
+		'  build-cli      Build CLI image' \
+		'  push           Push all service images' \
+		'  publish        Build and push all service images' \
+		'  build-push     Alias for publish' \
+		'  compose-build  Build local compose images through docker-compose.build.yml' \
+		'  up             Run local services from existing images' \
+		'  up-build       Build and run local services' \
+		'  pull           Pull runtime compose images' \
+		'  down           Stop local services' \
+		'  restart        Restart local services' \
+		'  logs           Follow local service logs' \
+		'  ps             Show local compose status' \
+		'  migrate        Run migrations locally through compose' \
+		'  cli            Open user-management CLI in the running cli container' \
+		'  cli-list       List users in the running cli container' \
+		'' \
+		'Variables:' \
+		'  REGISTRY_LOGIN=team IMAGE_NAME=weather-backend TAG=1.0.0 PLATFORM=linux/amd64 COMPOSE_PROJECT=weather'
+
+test:
+	"$(PYTHON)" -m pytest
+
+build: build-api build-worker build-migrate build-cli
+
+build-api:
+	docker build --platform $(PLATFORM) -f $(ROOT_DIR)/docker/Dockerfile.api -t $(API_IMAGE):$(TAG) $(ROOT_DIR)
+
+build-worker:
+	docker build --platform $(PLATFORM) -f $(ROOT_DIR)/docker/Dockerfile.worker -t $(WORKER_IMAGE):$(TAG) $(ROOT_DIR)
+
+build-migrate:
+	docker build --platform $(PLATFORM) -f $(ROOT_DIR)/docker/Dockerfile.migrate -t $(MIGRATE_IMAGE):$(TAG) $(ROOT_DIR)
+
+build-cli:
+	docker build --platform $(PLATFORM) -f $(ROOT_DIR)/docker/Dockerfile.cli -t $(CLI_IMAGE):$(TAG) $(ROOT_DIR)
+
+push: push-api push-worker push-migrate push-cli
+
+push-api:
+	docker push $(API_IMAGE):$(TAG)
+
+push-worker:
+	docker push $(WORKER_IMAGE):$(TAG)
+
+push-migrate:
+	docker push $(MIGRATE_IMAGE):$(TAG)
+
+push-cli:
+	docker push $(CLI_IMAGE):$(TAG)
+
+publish: build push
+
+compose-build:
+	$(COMPOSE_BUILD) build
+
+up:
+	$(COMPOSE) up -d --remove-orphans
+
+up-build:
+	$(COMPOSE_BUILD) up -d --build --remove-orphans
+
+pull:
+	$(COMPOSE) pull
+
+down:
+	$(COMPOSE) down --remove-orphans
+
+restart: down up
+
+rebuild: down up-build
+
+logs:
+	$(COMPOSE) logs -f
+
+ps:
+	$(COMPOSE) ps
+
+migrate:
+	$(COMPOSE) run --rm migrate
+
+cli:
+	$(COMPOSE) exec $(CLI_SERVICE) python -m cli
+
+cli-list:
+	$(COMPOSE) exec $(CLI_SERVICE) python -m cli list

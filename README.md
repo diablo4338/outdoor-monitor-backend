@@ -1,6 +1,19 @@
-# Weather backend
+# Outdoor Monitor Backend
 
-Backend for `weather.smart-watering.org`.
+Backend service for an outdoor weather monitoring system. It collects temperature
+and humidity metrics from sensors through Prometheus, stores periodic snapshots,
+and provides an authenticated HTTP API for client applications.
+
+The primary client is the
+[Outdoor Monitor Android application](https://github.com/diablo4338/outdoor-monitor-android),
+which displays the latest readings from the connected sensors.
+
+## How it works
+
+1. Outdoor sensors publish their measurements to Prometheus.
+2. Background workers periodically query Prometheus and store sensor snapshots.
+3. The backend exposes the collected data through an authenticated JSON API.
+4. The Android application consumes the API and presents the current readings.
 
 ## Run
 
@@ -114,7 +127,7 @@ The app reads build values from `MyApplication/local.properties`, environment va
 ```bash
 ./gradlew assembleDebug \
   -PDEBUG_API_BASE_URL=http://your-backend-host:8000 \
-  -PRELEASE_API_BASE_URL=https://weather.smart-watering.org \
+  -PRELEASE_API_BASE_URL=https://your-api-domain \
   -PGOOGLE_WEB_CLIENT_ID=your-web-client-id.apps.googleusercontent.com \
   -PPOLL_INTERVAL_SECONDS=10
 ```

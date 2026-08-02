@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 
 from weather_backend.database import SessionLocal
 from weather_backend.models import User
-from weather_backend.security import hash_password
+from weather_backend.passwords import hash_password
 
 
 def _normalize_username(username: str) -> str:

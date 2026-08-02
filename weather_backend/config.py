@@ -1,16 +1,16 @@
-from functools import lru_cache
-
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseSettings):
+class ProjectSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(".env", "docker/.env"), env_file_encoding="utf-8", extra="ignore")
 
-    app_env: str = "development"
 
+class DatabaseSettings(ProjectSettings):
     database_url: str = "sqlite+aiosqlite:///./weather.db"
 
+
+class WorkerSettings(ProjectSettings):
     prometheus_base_url: str = ""
     prometheus_temp_query: str = "esp32_outdoor_sensor_temp[90m]"
     prometheus_humidity_query: str = "esp32_outdoor_sensor_humidity[90m]"
@@ -20,13 +20,14 @@ class Settings(BaseSettings):
     snapshot_interval_seconds: int = 30
     external_snapshot_interval_seconds: int = 30
 
+
+class AuthSettings(ProjectSettings):
     jwt_secret: str = Field()
     jwt_issuer: str = "weather-backend"
     jwt_audience: str = "weather-client"
     jwt_expires_minutes: int = 60 * 24 * 30
     google_client_ids: str = ""
     google_allowed_emails: str = ""
-    cors_origins: str = "*"
 
     @property
     def google_client_id_list(self) -> list[str]:
@@ -35,6 +36,11 @@ class Settings(BaseSettings):
     @property
     def google_allowed_email_list(self) -> list[str]:
         return [email.lower() for email in _split_csv(self.google_allowed_emails)]
+
+
+class ApiSettings(ProjectSettings):
+    app_env: str = "development"
+    cors_origins: str = "*"
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -45,9 +51,6 @@ def _split_csv(value: str) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
-@lru_cache
-def get_settings() -> Settings:
-    return Settings()
-
-
-settings = get_settings()
+database_settings = DatabaseSettings()
+worker_settings = WorkerSettings()
+api_settings = ApiSettings()

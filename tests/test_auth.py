@@ -9,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 from weather_backend.api import app
 from weather_backend.database import get_session
 from weather_backend.models import Base, WeatherSnapshot, User
-from weather_backend.security import hash_password
+from weather_backend.passwords import hash_password
 
 
 @pytest.fixture

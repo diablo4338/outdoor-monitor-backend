@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from weather_backend.config import settings
+from weather_backend.config import worker_settings
 from weather_backend.database import SessionLocal
 from weather_backend.models import ExternalWeatherSnapshot
 from weather_backend.prometheus import PrometheusClient
@@ -18,8 +18,8 @@ async def capture_snapshot(
     client: PrometheusClient,
 ) -> ExternalWeatherSnapshot:
     reading = await client.fetch_sensor(
-        temp_query=settings.prometheus_external_temp_query,
-        humidity_query=settings.prometheus_external_humidity_query,
+        temp_query=worker_settings.prometheus_external_temp_query,
+        humidity_query=worker_settings.prometheus_external_humidity_query,
     )
     snapshot = ExternalWeatherSnapshot(
         temperature=reading.temperature,
@@ -37,8 +37,8 @@ async def capture_snapshot(
 
 async def run_forever() -> None:
     client = PrometheusClient(
-        base_url=settings.prometheus_base_url,
-        timeout_seconds=settings.prometheus_timeout_seconds,
+        base_url=worker_settings.prometheus_base_url,
+        timeout_seconds=worker_settings.prometheus_timeout_seconds,
     )
 
     while True:
@@ -55,7 +55,7 @@ async def run_forever() -> None:
         except Exception:
             logger.exception("failed to capture external weather snapshot")
 
-        await asyncio.sleep(settings.external_snapshot_interval_seconds)
+        await asyncio.sleep(worker_settings.external_snapshot_interval_seconds)
 
 
 if __name__ == "__main__":

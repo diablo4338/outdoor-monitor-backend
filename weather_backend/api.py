@@ -6,7 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from weather_backend.config import settings
+from weather_backend.config import api_settings
 from weather_backend.database import get_session
 from weather_backend.models import ExternalWeatherSnapshot, RevokedToken, WeatherSnapshot
 from weather_backend.schemas import (
@@ -31,7 +31,7 @@ app = FastAPI(title="Smart Watering Weather API", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
+    allow_origins=api_settings.cors_origin_list,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],

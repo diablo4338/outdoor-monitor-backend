@@ -18,11 +18,14 @@ CLI_IMAGE := $(PUBLISH_IMAGE_BASE)-cli
 COMPOSE_ENV_FILE ?= $(ROOT_DIR)/docker/.env
 COMPOSE_FILE ?= $(ROOT_DIR)/docker/docker-compose.yml
 COMPOSE_BUILD_FILE ?= $(ROOT_DIR)/docker/docker-compose.build.yml
+COMPOSE_LOCAL_FILE ?= $(ROOT_DIR)/docker/docker-compose.local.yml
 COMPOSE ?= docker compose -p $(COMPOSE_PROJECT) --env-file $(COMPOSE_ENV_FILE) -f $(COMPOSE_FILE)
 COMPOSE_BUILD ?= $(COMPOSE) -f $(COMPOSE_BUILD_FILE)
+LOCAL_COMPOSE_PROJECT ?= weather-local
+COMPOSE_LOCAL ?= docker compose -p $(LOCAL_COMPOSE_PROJECT) --env-file $(COMPOSE_ENV_FILE) -f $(COMPOSE_FILE) -f $(COMPOSE_LOCAL_FILE)
 CLI_SERVICE ?= cli
 
-.PHONY: help test build build-api build-worker build-migrate build-cli push push-api push-worker push-migrate push-cli publish build-push compose-build up up-build pull down restart logs ps migrate cli cli-list
+.PHONY: help test build build-api build-worker build-migrate build-cli push push-api push-worker push-migrate push-cli publish build-push compose-build up up-build pull down restart logs ps migrate cli cli-list local-build local-up local-down local-restart local-logs local-ps local-cli local-cli-list
 
 help:
 	@printf '%s\n' \
@@ -47,6 +50,14 @@ help:
 		'  migrate        Run migrations locally through compose' \
 		'  cli            Open user-management CLI in the running cli container' \
 		'  cli-list       List users in the running cli container' \
+		'  local-build    Build local-only Compose images with the :local tag' \
+		'  local-up       Build and start the local test stack using docker/.env' \
+		'  local-down     Stop the local test stack' \
+		'  local-restart  Rebuild and restart the local test stack' \
+		'  local-logs     Follow local test stack logs' \
+		'  local-ps       Show local test stack status' \
+		'  local-cli      Open CLI in the local test stack' \
+		'  local-cli-list List users in the local test stack' \
 		'' \
 		'Variables:' \
 		'  REGISTRY_LOGIN=team IMAGE_NAME=weather-backend TAG=1.0.0 PLATFORM=linux/amd64 COMPOSE_PROJECT=weather'
@@ -117,3 +128,26 @@ cli:
 
 cli-list:
 	$(COMPOSE) exec $(CLI_SERVICE) python -m cli list
+
+local-build:
+	$(COMPOSE_LOCAL) build
+
+local-up:
+	$(COMPOSE_LOCAL) up -d --build --remove-orphans
+
+local-down:
+	$(COMPOSE_LOCAL) down --remove-orphans
+
+local-restart: local-down local-up
+
+local-logs:
+	$(COMPOSE_LOCAL) logs -f
+
+local-ps:
+	$(COMPOSE_LOCAL) ps
+
+local-cli:
+	$(COMPOSE_LOCAL) exec $(CLI_SERVICE) python -m cli
+
+local-cli-list:
+	$(COMPOSE_LOCAL) exec $(CLI_SERVICE) python -m cli list

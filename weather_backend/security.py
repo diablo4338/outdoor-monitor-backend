@@ -1,6 +1,4 @@
 from datetime import UTC, datetime, timedelta
-import hashlib
-from hmac import compare_digest
 import secrets
 from typing import Annotated
 
@@ -12,33 +10,33 @@ from jose import JWTError, jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from weather_backend.config import settings
+from weather_backend.config import AuthSettings
 from weather_backend.database import get_session
 from weather_backend.models import RevokedToken, User
+from weather_backend.passwords import verify_password
 
 bearer_scheme = HTTPBearer(auto_error=False)
-PASSWORD_HASH_ALGORITHM = "pbkdf2_sha256"
-PASSWORD_HASH_ITERATIONS = 390_000
+auth_settings = AuthSettings()
 
 
 def create_access_token(subject: str, email: str | None = None) -> tuple[str, int]:
-    expires_delta = timedelta(minutes=settings.jwt_expires_minutes)
+    expires_delta = timedelta(minutes=auth_settings.jwt_expires_minutes)
     expires_at = datetime.now(tz=UTC) + expires_delta
     payload = {
         "sub": subject,
         "email": email,
-        "iss": settings.jwt_issuer,
-        "aud": settings.jwt_audience,
+        "iss": auth_settings.jwt_issuer,
+        "aud": auth_settings.jwt_audience,
         "exp": expires_at,
         "iat": datetime.now(tz=UTC),
         "jti": secrets.token_hex(16),
     }
-    token = jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
+    token = jwt.encode(payload, auth_settings.jwt_secret, algorithm="HS256")
     return token, int(expires_delta.total_seconds())
 
 
 def verify_google_id_token(token: str) -> dict:
-    google_client_ids = settings.google_client_id_list
+    google_client_ids = auth_settings.google_client_id_list
     if not google_client_ids:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -62,7 +60,7 @@ def verify_google_id_token(token: str) -> dict:
 
 
 def verify_google_email_allowed(email: str | None) -> None:
-    allowed_emails = settings.google_allowed_email_list
+    allowed_emails = auth_settings.google_allowed_email_list
     if not allowed_emails:
         return
 
@@ -71,36 +69,6 @@ def verify_google_email_allowed(email: str | None) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Google account is not allowed",
         )
-
-
-def hash_password(password: str) -> str:
-    salt = secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt.encode("ascii"),
-        PASSWORD_HASH_ITERATIONS,
-    ).hex()
-    return f"{PASSWORD_HASH_ALGORITHM}${PASSWORD_HASH_ITERATIONS}${salt}${digest}"
-
-
-def verify_password(password: str, password_hash: str) -> bool:
-    try:
-        algorithm, iterations_raw, salt, expected_digest = password_hash.split("$", 3)
-        iterations = int(iterations_raw)
-    except ValueError:
-        return False
-
-    if algorithm != PASSWORD_HASH_ALGORITHM:
-        return False
-
-    actual_digest = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt.encode("ascii"),
-        iterations,
-    ).hex()
-    return compare_digest(actual_digest, expected_digest)
 
 
 async def verify_password_credentials(session: AsyncSession, username: str, password: str) -> dict:
@@ -140,10 +108,10 @@ def decode_bearer_credentials(credentials: HTTPAuthorizationCredentials | None) 
     try:
         return jwt.decode(
             credentials.credentials,
-            settings.jwt_secret,
+            auth_settings.jwt_secret,
             algorithms=["HS256"],
-            audience=settings.jwt_audience,
-            issuer=settings.jwt_issuer,
+            audience=auth_settings.jwt_audience,
+            issuer=auth_settings.jwt_issuer,
         )
     except JWTError as exc:
         raise HTTPException(

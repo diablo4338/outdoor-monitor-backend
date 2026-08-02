@@ -20,7 +20,7 @@ which displays the latest readings from the connected sensors.
 Create `docker/.env` from `docker/.env.example`, change secrets and Google OAuth client IDs, then run:
 
 ```bash
-make up-build
+make local-up
 ```
 
 Docker files live in `docker/`:
@@ -31,6 +31,18 @@ Docker files live in `docker/`:
 - `docker/Dockerfile.cli`
 - `docker/docker-compose.yml`
 - `docker/docker-compose.build.yml`
+- `docker/docker-compose.local.yml`
+
+`make local-up` builds images tagged `weather-backend-*:local`, never pulls
+application images from a registry, and passes `docker/.env` to every service.
+The local stack uses the separate `weather-local` Compose project:
+
+```bash
+make local-ps
+make local-logs
+make local-cli
+make local-down
+```
 
 For Portainer, deploy `docker/docker-compose.yml` as the stack compose file. It contains only runtime image references and no build sections.
 Set image variables in `docker/.env` or Portainer stack variables, for example:

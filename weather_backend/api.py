@@ -39,20 +39,20 @@ app.add_middleware(
 
 
 def _snapshot_out(
-    snapshot: WeatherSnapshot,
+    snapshot: WeatherSnapshot | None = None,
     external_snapshot: ExternalWeatherSnapshot | None = None,
 ) -> WeatherSnapshotOut:
     return WeatherSnapshotOut(
-        id=snapshot.id,
-        temp=snapshot.temperature,
-        hum=snapshot.humidity,
+        id=snapshot.id if snapshot is not None else None,
+        temp=snapshot.temperature if snapshot is not None else None,
+        hum=snapshot.humidity if snapshot is not None else None,
         external_hum=external_snapshot.humidity if external_snapshot is not None else None,
         external_temp=external_snapshot.temperature if external_snapshot is not None else None,
-        metric_timestamp=snapshot.source_timestamp_epoch,
+        metric_timestamp=snapshot.source_timestamp_epoch if snapshot is not None else None,
         external_metric_timestamp=(
             external_snapshot.source_timestamp_epoch if external_snapshot is not None else None
         ),
-        captured_at=snapshot.captured_at,
+        captured_at=snapshot.captured_at if snapshot is not None else None,
         external_captured_at=(
             external_snapshot.captured_at if external_snapshot is not None else None
         ),
@@ -65,6 +65,17 @@ async def _latest_external_snapshot(
     result = await session.execute(
         select(ExternalWeatherSnapshot)
         .order_by(desc(ExternalWeatherSnapshot.captured_at))
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
+async def _latest_primary_snapshot(
+    session: AsyncSession,
+) -> WeatherSnapshot | None:
+    result = await session.execute(
+        select(WeatherSnapshot)
+        .order_by(desc(WeatherSnapshot.captured_at))
         .limit(1)
     )
     return result.scalar_one_or_none()
@@ -120,15 +131,11 @@ async def latest_weather(
     _: Annotated[dict, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> WeatherSnapshotOut:
-    result = await session.execute(
-        select(WeatherSnapshot)
-        .order_by(desc(WeatherSnapshot.captured_at))
-        .limit(1)
-    )
-    snapshot = result.scalar_one_or_none()
-    if snapshot is None:
+    snapshot = await _latest_primary_snapshot(session)
+    external_snapshot = await _latest_external_snapshot(session)
+    if snapshot is None and external_snapshot is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No weather snapshots have been captured yet",
         )
-    return _snapshot_out(snapshot, await _latest_external_snapshot(session))
+    return _snapshot_out(snapshot, external_snapshot)

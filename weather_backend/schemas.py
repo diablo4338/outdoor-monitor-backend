@@ -6,14 +6,14 @@ from pydantic import BaseModel, ConfigDict
 class WeatherSnapshotOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
+    id: int | None
     temp: float | None
     hum: float | None
     external_hum: float | None
     external_temp: float | None
     metric_timestamp: int | None
     external_metric_timestamp: int | None
-    captured_at: datetime
+    captured_at: datetime | None
     external_captured_at: datetime | None
 
 

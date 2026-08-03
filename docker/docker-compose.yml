@@ -14,8 +14,9 @@ services:
     container_name: weather-backend-api
     restart: unless-stopped
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "${API_PORT}:${API_PORT}"
     environment:
+      API_PORT: ${API_PORT}
       APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: ${DATABASE_URL:-sqlite+aiosqlite:////app/data/weather.db}
       JWT_SECRET: ${JWT_SECRET}

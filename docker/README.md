@@ -9,17 +9,15 @@ Copy `.env.example` to the Git-ignored `.env` file and provide real values. Neve
 secrets to `.env.example` or any other tracked file.
 
 ```bash
-make local-up
-make local-ps
-make local-logs
-make local-down
+make build
+make restart
 ```
 
-`local-up` builds the `weather-backend-*:local` images and starts the separate
-`weather-local` Compose project. Rebuild the stack after backend code changes:
+`build` builds the `weather-backend-*:local` images. Build and restart the stack
+after backend code changes:
 
 ```bash
-make local-restart
+make restart
 ```
 
 Important variables:
@@ -32,7 +30,8 @@ Important variables:
 - `APP_PUBLIC_BASE_URL` — public API URL; when empty, it is derived from the request.
 
 By default, Compose mounts `../build/releases` at `/app/releases` as read-only.
-`make apk-local-build` publishes local APKs directly into this directory.
+`make apk-build` publishes debug APKs directly into this directory. Its API URL uses
+the same `API_PORT`; only `APK_API_HOST` differs between an emulator and a phone.
 
 ## Production
 
@@ -40,13 +39,6 @@ Build and publish the service images:
 
 ```bash
 make publish REGISTRY_LOGIN=team IMAGE_NAME=weather-backend TAG=1.0.0
-```
-
-Run previously published images:
-
-```bash
-make pull
-make up
 ```
 
 Portainer uses `docker-compose.yml` without build sections. Image names are assembled

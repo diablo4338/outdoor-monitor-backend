@@ -128,8 +128,10 @@ Use `make test PYTHON=/path/to/python` if the virtualenv is elsewhere.
 - `GET /api/v1/app/latest` publicly returns the published Android version, checksum, size, and download URL.
 - `GET /api/v1/app/releases/{version_code}/download` publicly returns the signed APK.
 
-Set `APP_RELEASES_PATH` to the host release directory. Compose mounts it read-only at
-`/app/releases`; version metadata is generated with the APK rather than hardcoded in the API.
+Set `APP_RELEASES_PATH` to the host release directory. For a host that also runs the
+self-hosted builder, use `/srv/outdoor-monitor/releases`. Compose mounts only this
+directory read-only at `/app/releases`; keep signing keys outside it, for example in
+`/var/lib/outdoor-monitor-builder/signing`.
 
 ## Android
 

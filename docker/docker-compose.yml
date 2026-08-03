@@ -22,8 +22,11 @@ services:
       JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-43200}
       GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
       GOOGLE_ALLOWED_EMAILS: ${GOOGLE_ALLOWED_EMAILS:-}
+      APP_RELEASES_DIR: /app/releases
+      APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:-}
     volumes:
       - weather-data:/app/data
+      - ${APP_RELEASES_PATH:-../build/releases}:/app/releases:ro
     depends_on:
       migrate:
         condition: service_completed_successfully

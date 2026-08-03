@@ -30,3 +30,13 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: int
+
+
+class AppReleaseOut(BaseModel):
+    version_name: str
+    version_code: int
+    download_url: str
+    sha256: str
+    size: int
+    published_at: datetime
+    git_commit: str

@@ -41,6 +41,8 @@ class AuthSettings(ProjectSettings):
 class ApiSettings(ProjectSettings):
     app_env: str = "development"
     cors_origins: str = "*"
+    app_releases_dir: str = "/app/releases"
+    app_public_base_url: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:

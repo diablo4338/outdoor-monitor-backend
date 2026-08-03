@@ -24,8 +24,17 @@ COMPOSE_BUILD ?= $(COMPOSE) -f $(COMPOSE_BUILD_FILE)
 LOCAL_COMPOSE_PROJECT ?= weather-local
 COMPOSE_LOCAL ?= docker compose -p $(LOCAL_COMPOSE_PROJECT) --env-file $(COMPOSE_ENV_FILE) -f $(COMPOSE_FILE) -f $(COMPOSE_LOCAL_FILE)
 CLI_SERVICE ?= cli
+APK_VERSION_CODE ?= $(shell git -C $(ROOT_DIR)/client rev-list --count HEAD)
+APK_VERSION_NAME ?= 1.0.$(APK_VERSION_CODE)
+APK_OUTPUT ?= $(ROOT_DIR)/build/apk
+APK_KEYSTORE ?= $(ROOT_DIR)/keystores/release.jks
+APK_API_BASE_URL ?=
+APK_GOOGLE_CLIENT_ID ?=
+APK_POLL_INTERVAL_SECONDS ?= 10
+APK_GIT_COMMIT ?= $(shell git -C $(ROOT_DIR)/client rev-parse HEAD)
+APK_PUBLISHED_AT ?=
 
-.PHONY: help test build build-api build-worker build-migrate build-cli push push-api push-worker push-migrate push-cli publish build-push compose-build up up-build pull down restart logs ps migrate cli cli-list local-build local-up local-down local-restart local-logs local-ps local-cli local-cli-list
+.PHONY: help test build build-api build-worker build-migrate build-cli push push-api push-worker push-migrate push-cli publish build-push compose-build up up-build pull down restart logs ps migrate cli cli-list local-build local-up local-down local-restart local-logs local-ps local-cli local-cli-list apk-build
 
 help:
 	@printf '%s\n' \
@@ -58,6 +67,7 @@ help:
 		'  local-ps       Show local test stack status' \
 		'  local-cli      Open CLI in the local test stack' \
 		'  local-cli-list List users in the local test stack' \
+		'  apk-build       Build a signed APK and release manifest in Docker' \
 		'' \
 		'Variables:' \
 		'  REGISTRY_LOGIN=team IMAGE_NAME=weather-backend TAG=1.0.0 PLATFORM=linux/amd64 COMPOSE_PROJECT=weather'
@@ -151,3 +161,6 @@ local-cli:
 
 local-cli-list:
 	$(COMPOSE_LOCAL) exec $(CLI_SERVICE) python -m cli list
+
+apk-build:
+	docker buildx build --file $(ROOT_DIR)/client/docker/Dockerfile.apk --target artifact --output type=local,dest=$(APK_OUTPUT) --build-arg VERSION_NAME=$(APK_VERSION_NAME) --build-arg VERSION_CODE=$(APK_VERSION_CODE) --build-arg RELEASE_API_BASE_URL=$(APK_API_BASE_URL) --build-arg GOOGLE_WEB_CLIENT_ID=$(APK_GOOGLE_CLIENT_ID) --build-arg POLL_INTERVAL_SECONDS=$(APK_POLL_INTERVAL_SECONDS) --build-arg GIT_COMMIT=$(APK_GIT_COMMIT) --build-arg PUBLISHED_AT=$(APK_PUBLISHED_AT) --secret id=release_keystore,src=$(APK_KEYSTORE) --secret id=signing_store_password,env=SIGNING_STORE_PASSWORD --secret id=signing_key_password,env=SIGNING_KEY_PASSWORD $(ROOT_DIR)/client

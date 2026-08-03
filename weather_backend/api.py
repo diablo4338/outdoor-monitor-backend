@@ -1,7 +1,10 @@
+import json
+from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +13,7 @@ from weather_backend.config import api_settings
 from weather_backend.database import get_session
 from weather_backend.models import ExternalWeatherSnapshot, RevokedToken, WeatherSnapshot
 from weather_backend.schemas import (
+    AppReleaseOut,
     GoogleLoginIn,
     PasswordLoginIn,
     TokenOut,
@@ -36,6 +40,58 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+
+def _read_release_manifest(path: Path) -> dict:
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Application release is not available",
+        ) from exc
+
+    required = {
+        "version_name": str,
+        "version_code": int,
+        "filename": str,
+        "sha256": str,
+        "size": int,
+        "published_at": str,
+        "git_commit": str,
+    }
+    if any(not isinstance(manifest.get(key), expected) for key, expected in required.items()):
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Application release manifest is invalid",
+        )
+    if Path(manifest["filename"]).name != manifest["filename"]:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Application release manifest is invalid",
+        )
+    return manifest
+
+
+def _release_out(request: Request, manifest: dict) -> AppReleaseOut:
+    route_url = request.url_for(
+        "download_app_release",
+        version_code=manifest["version_code"],
+    )
+    download_url = (
+        f"{api_settings.app_public_base_url.rstrip('/')}{route_url.path}"
+        if api_settings.app_public_base_url
+        else str(route_url)
+    )
+    return AppReleaseOut(
+        version_name=manifest["version_name"],
+        version_code=manifest["version_code"],
+        download_url=download_url,
+        sha256=manifest["sha256"],
+        size=manifest["size"],
+        published_at=manifest["published_at"],
+        git_commit=manifest["git_commit"],
+    )
 
 
 def _snapshot_out(
@@ -84,6 +140,34 @@ async def _latest_primary_snapshot(
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/api/v1/app/latest", response_model=AppReleaseOut)
+async def latest_app_release(request: Request) -> AppReleaseOut:
+    manifest = _read_release_manifest(Path(api_settings.app_releases_dir) / "latest.json")
+    return _release_out(request, manifest)
+
+
+@app.get("/api/v1/app/releases/{version_code}/download", name="download_app_release")
+async def download_app_release(version_code: int) -> FileResponse:
+    release_dir = Path(api_settings.app_releases_dir) / str(version_code)
+    manifest = _read_release_manifest(release_dir / "manifest.json")
+    if manifest["version_code"] != version_code:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Application release is not available",
+        )
+    apk_path = release_dir / manifest["filename"]
+    if not apk_path.is_file() or apk_path.stat().st_size != manifest["size"]:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Application release is not available",
+        )
+    return FileResponse(
+        apk_path,
+        media_type="application/vnd.android.package-archive",
+        filename=manifest["filename"],
+    )
 
 
 @app.post("/auth/google", response_model=TokenOut)

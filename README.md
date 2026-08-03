@@ -4,9 +4,8 @@ Backend service for an outdoor weather monitoring system. It collects temperatur
 and humidity metrics from sensors through Prometheus, stores periodic snapshots,
 and provides an authenticated HTTP API for client applications.
 
-The primary client is the
-[Outdoor Monitor Android application](https://github.com/diablo4338/outdoor-monitor-android),
-which displays the latest readings from the connected sensors.
+The primary Android client is maintained in a separate repository and displays the
+latest readings from the connected sensors.
 
 ## How it works
 
@@ -126,6 +125,11 @@ Use `make test PYTHON=/path/to/python` if the virtualenv is elsewhere.
   `external_captured_at` identify snapshot records and determine which records are latest.
   `metric_timestamp` and `external_metric_timestamp` are optional source metadata intended only
   for display.
+- `GET /api/v1/app/latest` publicly returns the published Android version, checksum, size, and download URL.
+- `GET /api/v1/app/releases/{version_code}/download` publicly returns the signed APK.
+
+Set `APP_RELEASES_PATH` to the host release directory. Compose mounts it read-only at
+`/app/releases`; version metadata is generated with the APK rather than hardcoded in the API.
 
 ## Android
 
@@ -140,7 +144,7 @@ The app reads build values from `MyApplication/local.properties`, environment va
 ./gradlew assembleDebug \
   -PDEBUG_API_BASE_URL=http://your-backend-host:8000 \
   -PRELEASE_API_BASE_URL=https://your-api-domain \
-  -PGOOGLE_WEB_CLIENT_ID=your-web-client-id.apps.googleusercontent.com \
+  -PGOOGLE_WEB_CLIENT_ID=your-google-client-id \
   -PPOLL_INTERVAL_SECONDS=10
 ```
 

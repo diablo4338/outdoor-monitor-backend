@@ -13,16 +13,7 @@ COMPOSE := docker compose -p $(COMPOSE_PROJECT) --env-file $(ROOT_DIR)/docker/.e
 	-f $(ROOT_DIR)/docker/docker-compose.yml \
 	-f $(ROOT_DIR)/docker/docker-compose.local.yml
 
-APK_VERSION_CODE ?= $(shell expr 2000000000 + $$(git -C $(ROOT_DIR)/client rev-list --count HEAD))
-APK_VERSION_NAME ?= 65.0.$(shell git -C $(ROOT_DIR)/client rev-list --count HEAD)
-APK_API_HOST ?= 10.0.2.2
-APK_API_BASE_URL := http://$(APK_API_HOST):$(API_PORT)
-APK_POLL_INTERVAL_SECONDS ?= 10
-APK_GIT_COMMIT ?= $(shell git -C $(ROOT_DIR)/client rev-parse HEAD)
-APK_PUBLISHED_AT ?=
-APK_GOOGLE_CLIENT_ID := $(if $(strip $(APK_GOOGLE_CLIENT_ID)),$(APK_GOOGLE_CLIENT_ID),$(shell sed -n 's/^GOOGLE_WEB_CLIENT_ID=//p' $(ROOT_DIR)/client/local.properties 2>/dev/null))
-
-.PHONY: help build restart publish apk-build cli
+.PHONY: help build restart publish cli
 
 help:
 	@printf '%s\n' \
@@ -30,7 +21,6 @@ help:
 		'  build             Build Compose images' \
 		'  restart           Stop, rebuild, and start the stack' \
 		'  publish          Build and push all service images' \
-		'  apk-build         Build a debug APK for testing' \
 		'  cli               Open the CLI in the stack' \
 		'' \
 		'Publish variables:' \
@@ -52,9 +42,6 @@ publish:
 	docker push $(IMAGE_BASE)-worker:$(TAG)
 	docker push $(IMAGE_BASE)-migrate:$(TAG)
 	docker push $(IMAGE_BASE)-cli:$(TAG)
-
-apk-build:
-	@APK_GOOGLE_CLIENT_ID='$(APK_GOOGLE_CLIENT_ID)' docker buildx build --file $(ROOT_DIR)/client/docker/Dockerfile.apk --target artifact --output type=local,dest=$(ROOT_DIR)/build --build-arg BUILD_VARIANT=debug --build-arg VERSION_NAME=$(APK_VERSION_NAME) --build-arg VERSION_CODE=$(APK_VERSION_CODE) --build-arg RELEASE_API_BASE_URL=$(APK_API_BASE_URL) --build-arg POLL_INTERVAL_SECONDS=$(APK_POLL_INTERVAL_SECONDS) --build-arg GIT_COMMIT=$(APK_GIT_COMMIT) --build-arg PUBLISHED_AT=$(APK_PUBLISHED_AT) --secret id=google_web_client_id,env=APK_GOOGLE_CLIENT_ID $(ROOT_DIR)/client
 
 cli:
 	$(COMPOSE) exec cli python -m cli

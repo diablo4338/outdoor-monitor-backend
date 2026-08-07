@@ -18,7 +18,8 @@ worker or invalidate the latest valid data from the other sensor.
 - `POST /auth/google` — exchanges a Google ID token for a backend JWT;
 - `POST /auth/password` — authenticates with a username and password;
 - `POST /auth/logout` — revokes the current JWT;
-- `GET /api/v1/weather/latest` — latest data from both sensors; requires a JWT;
+- `GET /api/v1/weather/primary/latest` — latest primary-sensor data; requires a JWT;
+- `GET /api/v1/weather/external/latest` — latest external-sensor data; requires a JWT;
 - `GET /api/v1/app/latest` — latest Android application release metadata;
 - `GET /api/v1/app/releases/{version_code}/download` — downloads an APK.
 

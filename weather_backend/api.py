@@ -14,10 +14,11 @@ from weather_backend.database import get_session
 from weather_backend.models import ExternalWeatherSnapshot, RevokedToken, WeatherSnapshot
 from weather_backend.schemas import (
     AppReleaseOut,
+    ExternalWeatherSnapshotOut,
     GoogleLoginIn,
     PasswordLoginIn,
+    PrimaryWeatherSnapshotOut,
     TokenOut,
-    WeatherSnapshotOut,
 )
 from weather_backend.security import (
     bearer_scheme,
@@ -91,27 +92,6 @@ def _release_out(request: Request, manifest: dict) -> AppReleaseOut:
         size=manifest["size"],
         published_at=manifest["published_at"],
         git_commit=manifest["git_commit"],
-    )
-
-
-def _snapshot_out(
-    snapshot: WeatherSnapshot | None = None,
-    external_snapshot: ExternalWeatherSnapshot | None = None,
-) -> WeatherSnapshotOut:
-    return WeatherSnapshotOut(
-        id=snapshot.id if snapshot is not None else None,
-        temp=snapshot.temperature if snapshot is not None else None,
-        hum=snapshot.humidity if snapshot is not None else None,
-        external_hum=external_snapshot.humidity if external_snapshot is not None else None,
-        external_temp=external_snapshot.temperature if external_snapshot is not None else None,
-        metric_timestamp=snapshot.source_timestamp_epoch if snapshot is not None else None,
-        external_metric_timestamp=(
-            external_snapshot.source_timestamp_epoch if external_snapshot is not None else None
-        ),
-        captured_at=snapshot.captured_at if snapshot is not None else None,
-        external_captured_at=(
-            external_snapshot.captured_at if external_snapshot is not None else None
-        ),
     )
 
 
@@ -210,16 +190,41 @@ async def logout(
     await session.commit()
 
 
-@app.get("/api/v1/weather/latest", response_model=WeatherSnapshotOut)
-async def latest_weather(
+@app.get("/api/v1/weather/primary/latest", response_model=PrimaryWeatherSnapshotOut)
+async def latest_primary_weather(
     _: Annotated[dict, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
-) -> WeatherSnapshotOut:
+) -> PrimaryWeatherSnapshotOut:
     snapshot = await _latest_primary_snapshot(session)
-    external_snapshot = await _latest_external_snapshot(session)
-    if snapshot is None and external_snapshot is None:
+    if snapshot is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="No weather snapshots have been captured yet",
+            detail="No primary weather snapshots have been captured yet",
         )
-    return _snapshot_out(snapshot, external_snapshot)
+    return PrimaryWeatherSnapshotOut(
+        id=snapshot.id,
+        temp=snapshot.temperature,
+        hum=snapshot.humidity,
+        metric_timestamp=snapshot.source_timestamp_epoch,
+        captured_at=snapshot.captured_at,
+    )
+
+
+@app.get("/api/v1/weather/external/latest", response_model=ExternalWeatherSnapshotOut)
+async def latest_external_weather(
+    _: Annotated[dict, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> ExternalWeatherSnapshotOut:
+    snapshot = await _latest_external_snapshot(session)
+    if snapshot is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No external weather snapshots have been captured yet",
+        )
+    return ExternalWeatherSnapshotOut(
+        id=snapshot.id,
+        external_temp=snapshot.temperature,
+        external_hum=snapshot.humidity,
+        external_metric_timestamp=snapshot.source_timestamp_epoch,
+        external_captured_at=snapshot.captured_at,
+    )

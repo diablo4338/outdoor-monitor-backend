@@ -77,7 +77,7 @@ def test_password_login_allows_access_and_logout_revokes_token(api_client: TestC
     token = login_response.json()["access_token"]
 
     metrics_response = api_client.get(
-        "/api/v1/weather/latest",
+        "/api/v1/weather/primary/latest",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert metrics_response.status_code == 200
@@ -94,7 +94,7 @@ def test_password_login_allows_access_and_logout_revokes_token(api_client: TestC
     assert logout_response.status_code == 204
 
     revoked_response = api_client.get(
-        "/api/v1/weather/latest",
+        "/api/v1/weather/primary/latest",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert revoked_response.status_code == 401

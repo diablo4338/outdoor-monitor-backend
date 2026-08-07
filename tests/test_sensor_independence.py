@@ -7,7 +7,10 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from weather_backend.api import latest_weather
+from weather_backend.api import (
+    latest_external_weather,
+    latest_primary_weather,
+)
 from weather_backend.models import Base, ExternalWeatherSnapshot, WeatherSnapshot
 
 
@@ -37,11 +40,13 @@ def test_latest_weather_keeps_primary_and_external_sensors_independent() -> None
             )
             await session.commit()
 
-            external_only = await latest_weather({}, session)
-            assert external_only.temp is None
-            assert external_only.hum is None
-            assert external_only.external_temp == 23
-            assert external_only.external_hum == 61
+            external_polled = await latest_external_weather({}, session)
+            assert external_polled.external_temp == 23
+            assert external_polled.external_hum == 61
+
+            with pytest.raises(HTTPException) as exc_info:
+                await latest_primary_weather({}, session)
+            assert exc_info.value.status_code == 404
 
             await session.execute(delete(ExternalWeatherSnapshot))
             session.add(
@@ -56,17 +61,19 @@ def test_latest_weather_keeps_primary_and_external_sensors_independent() -> None
             )
             await session.commit()
 
-            primary_only = await latest_weather({}, session)
-            assert primary_only.temp == 18
-            assert primary_only.hum == 45
-            assert primary_only.external_temp is None
-            assert primary_only.external_hum is None
+            primary_polled = await latest_primary_weather({}, session)
+            assert primary_polled.temp == 18
+            assert primary_polled.hum == 45
+
+            with pytest.raises(HTTPException) as exc_info:
+                await latest_external_weather({}, session)
+            assert exc_info.value.status_code == 404
 
             await session.execute(delete(WeatherSnapshot))
             await session.commit()
 
             with pytest.raises(HTTPException) as exc_info:
-                await latest_weather({}, session)
+                await latest_primary_weather({}, session)
             assert exc_info.value.status_code == 404
 
     try:

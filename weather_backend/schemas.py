@@ -3,18 +3,24 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 
-class WeatherSnapshotOut(BaseModel):
+class PrimaryWeatherSnapshotOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int | None
+    id: int
     temp: float | None
     hum: float | None
+    metric_timestamp: int | None
+    captured_at: datetime
+
+
+class ExternalWeatherSnapshotOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
     external_hum: float | None
     external_temp: float | None
-    metric_timestamp: int | None
     external_metric_timestamp: int | None
-    captured_at: datetime | None
-    external_captured_at: datetime | None
+    external_captured_at: datetime
 
 
 class GoogleLoginIn(BaseModel):

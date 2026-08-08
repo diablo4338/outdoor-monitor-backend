@@ -1,0 +1,389 @@
+openapi: 3.1.0
+info:
+  title: Smart Watering Weather API
+  version: 2.0.0
+paths:
+  /health:
+    get:
+      summary: Health
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Health Health Get
+  /api/v1/app/latest:
+    get:
+      summary: Latest App Release
+      operationId: latest_app_release_api_v1_app_latest_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppReleaseOut'
+  /api/v1/app/releases/{version_code}/download:
+    get:
+      summary: Download App Release
+      operationId: download_app_release_api_v1_app_releases__version_code__download_get
+      parameters:
+      - name: version_code
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Version Code
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /auth/google:
+    post:
+      summary: Login With Google
+      operationId: login_with_google_auth_google_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleLoginIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /auth/password:
+    post:
+      summary: Login With Password
+      operationId: login_with_password_auth_password_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordLoginIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /auth/logout:
+    post:
+      summary: Logout
+      operationId: logout_auth_logout_post
+      responses:
+        '204':
+          description: Successful Response
+      security:
+      - HTTPBearer: []
+  /api/v1/weather/primary/latest:
+    get:
+      summary: Latest Primary Weather
+      operationId: latest_primary_weather_api_v1_weather_primary_latest_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrimaryWeatherSnapshotOut'
+      security:
+      - HTTPBearer: []
+  /api/v1/weather/latest:
+    get:
+      summary: Latest Weather
+      description: Return the pre-device-split response for older application versions.
+      operationId: latest_weather_api_v1_weather_latest_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeatherSnapshotOut'
+      deprecated: true
+      security:
+      - HTTPBearer: []
+  /api/v1/weather/external/latest:
+    get:
+      summary: Latest External Weather
+      operationId: latest_external_weather_api_v1_weather_external_latest_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalWeatherSnapshotOut'
+      security:
+      - HTTPBearer: []
+components:
+  schemas:
+    AppReleaseOut:
+      properties:
+        version_name:
+          type: string
+          title: Version Name
+        version_code:
+          type: integer
+          title: Version Code
+        download_url:
+          type: string
+          title: Download Url
+        sha256:
+          type: string
+          title: Sha256
+        size:
+          type: integer
+          title: Size
+        published_at:
+          type: string
+          format: date-time
+          title: Published At
+        git_commit:
+          type: string
+          title: Git Commit
+      type: object
+      required:
+      - version_name
+      - version_code
+      - download_url
+      - sha256
+      - size
+      - published_at
+      - git_commit
+      title: AppReleaseOut
+    ExternalWeatherSnapshotOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        external_hum:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: External Hum
+        external_temp:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: External Temp
+        external_metric_timestamp:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: External Metric Timestamp
+        external_captured_at:
+          type: string
+          format: date-time
+          title: External Captured At
+      type: object
+      required:
+      - id
+      - external_hum
+      - external_temp
+      - external_metric_timestamp
+      - external_captured_at
+      title: ExternalWeatherSnapshotOut
+    GoogleLoginIn:
+      properties:
+        id_token:
+          type: string
+          title: Id Token
+      type: object
+      required:
+      - id_token
+      title: GoogleLoginIn
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    PasswordLoginIn:
+      properties:
+        username:
+          type: string
+          title: Username
+        password:
+          type: string
+          title: Password
+      type: object
+      required:
+      - username
+      - password
+      title: PasswordLoginIn
+    PrimaryWeatherSnapshotOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        temp:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Temp
+        hum:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Hum
+        metric_timestamp:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Metric Timestamp
+        captured_at:
+          type: string
+          format: date-time
+          title: Captured At
+      type: object
+      required:
+      - id
+      - temp
+      - hum
+      - metric_timestamp
+      - captured_at
+      title: PrimaryWeatherSnapshotOut
+    TokenOut:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        token_type:
+          type: string
+          title: Token Type
+          default: bearer
+        expires_in:
+          type: integer
+          title: Expires In
+      type: object
+      required:
+      - access_token
+      - expires_in
+      title: TokenOut
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    WeatherSnapshotOut:
+      properties:
+        id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Id
+        temp:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Temp
+        hum:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Hum
+        external_hum:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: External Hum
+        external_temp:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: External Temp
+        metric_timestamp:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Metric Timestamp
+        external_metric_timestamp:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: External Metric Timestamp
+        captured_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Captured At
+        external_captured_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: External Captured At
+      type: object
+      required:
+      - id
+      - temp
+      - hum
+      - external_hum
+      - external_temp
+      - metric_timestamp
+      - external_metric_timestamp
+      - captured_at
+      - external_captured_at
+      title: WeatherSnapshotOut
+      description: Backward-compatible aggregate returned by /api/v1/weather/latest.
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer
+

@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,6 +19,7 @@ from weather_backend.schemas import (
     PasswordLoginIn,
     PrimaryWeatherSnapshotOut,
     TokenOut,
+    WeatherSnapshotOut,
 )
 from weather_backend.security import (
     bearer_scheme,
@@ -35,7 +36,9 @@ from weather_backend.security import (
 app = FastAPI(title="Smart Watering Weather API", version="2.0.0")
 
 app.add_middleware(
-    CORSMiddleware,
+    # Starlette's factory protocol declares ``app`` as positional-only, while
+    # CORSMiddleware accepts it as a regular positional argument.
+    cast(Any, CORSMiddleware),
     allow_origins=api_settings.cors_origin_list,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
@@ -115,6 +118,27 @@ async def _latest_primary_snapshot(
         .limit(1)
     )
     return result.scalar_one_or_none()
+
+
+def _weather_snapshot_out(
+    snapshot: WeatherSnapshot | None,
+    external_snapshot: ExternalWeatherSnapshot | None,
+) -> WeatherSnapshotOut:
+    return WeatherSnapshotOut(
+        id=snapshot.id if snapshot is not None else None,
+        temp=snapshot.temperature if snapshot is not None else None,
+        hum=snapshot.humidity if snapshot is not None else None,
+        external_hum=external_snapshot.humidity if external_snapshot is not None else None,
+        external_temp=external_snapshot.temperature if external_snapshot is not None else None,
+        metric_timestamp=snapshot.source_timestamp_epoch if snapshot is not None else None,
+        external_metric_timestamp=(
+            external_snapshot.source_timestamp_epoch if external_snapshot is not None else None
+        ),
+        captured_at=snapshot.captured_at if snapshot is not None else None,
+        external_captured_at=(
+            external_snapshot.captured_at if external_snapshot is not None else None
+        ),
+    )
 
 
 @app.get("/health")
@@ -208,6 +232,26 @@ async def latest_primary_weather(
         metric_timestamp=snapshot.source_timestamp_epoch,
         captured_at=snapshot.captured_at,
     )
+
+
+@app.get(
+    "/api/v1/weather/latest",
+    response_model=WeatherSnapshotOut,
+    deprecated=True,
+)
+async def latest_weather(
+    _: Annotated[dict, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> WeatherSnapshotOut:
+    """Return the pre-device-split response for older application versions."""
+    snapshot = await _latest_primary_snapshot(session)
+    external_snapshot = await _latest_external_snapshot(session)
+    if snapshot is None and external_snapshot is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No weather snapshots have been captured yet",
+        )
+    return _weather_snapshot_out(snapshot, external_snapshot)
 
 
 @app.get("/api/v1/weather/external/latest", response_model=ExternalWeatherSnapshotOut)

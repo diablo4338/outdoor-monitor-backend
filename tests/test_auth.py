@@ -87,6 +87,23 @@ def test_password_login_allows_access_and_logout_revokes_token(api_client: TestC
     assert "external_sensor_ok" not in metrics_response.json()
     assert metrics_response.json()["metric_timestamp"] is None
 
+    legacy_response = api_client.get(
+        "/api/v1/weather/latest",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert legacy_response.status_code == 200
+    assert legacy_response.json() == {
+        "id": metrics_response.json()["id"],
+        "temp": 21.5,
+        "hum": 48,
+        "external_hum": None,
+        "external_temp": None,
+        "metric_timestamp": None,
+        "external_metric_timestamp": None,
+        "captured_at": metrics_response.json()["captured_at"],
+        "external_captured_at": None,
+    }
+
     logout_response = api_client.post(
         "/auth/logout",
         headers={"Authorization": f"Bearer {token}"},
@@ -125,3 +142,11 @@ def test_google_login_uses_verified_identity(api_client: TestClient, monkeypatch
     assert body["token_type"] == "bearer"
     assert body["expires_in"] > 0
     assert body["access_token"]
+
+
+def test_legacy_weather_endpoint_is_deprecated(api_client: TestClient) -> None:
+    operation = api_client.get("/openapi.json").json()["paths"][
+        "/api/v1/weather/latest"
+    ]["get"]
+
+    assert operation["deprecated"] is True

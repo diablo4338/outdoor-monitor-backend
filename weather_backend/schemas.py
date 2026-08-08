@@ -3,6 +3,22 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 
+class WeatherSnapshotOut(BaseModel):
+    """Backward-compatible aggregate returned by /api/v1/weather/latest."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int | None
+    temp: float | None
+    hum: float | None
+    external_hum: float | None
+    external_temp: float | None
+    metric_timestamp: int | None
+    external_metric_timestamp: int | None
+    captured_at: datetime | None
+    external_captured_at: datetime | None
+
+
 class PrimaryWeatherSnapshotOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

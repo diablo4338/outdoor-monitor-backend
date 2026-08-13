@@ -5,7 +5,7 @@ ROOT_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 REGISTRY_LOGIN ?=
 IMAGE_NAME ?= weather-backend
 TAG ?= latest
-PLATFORM ?= linux/amd64
+PLATFORM ?= linux/amd64,linux/arm64
 COMPOSE_PROJECT ?= weather-local
 
 IMAGE_BASE := $(if $(REGISTRY_LOGIN),$(REGISTRY_LOGIN)/$(IMAGE_NAME),$(IMAGE_NAME))

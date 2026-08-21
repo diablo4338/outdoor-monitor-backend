@@ -15,6 +15,7 @@ venv/
 build/
 */build/
 keystores/
+docker/releases/
 
 *.log
 .idea/

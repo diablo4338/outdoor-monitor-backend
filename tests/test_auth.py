@@ -46,8 +46,8 @@ def api_client():
                 WeatherSnapshot(
                     temperature=21.5,
                     humidity=48,
-                    source_timestamp=None,
-                    source_timestamp_epoch=None,
+                    source_timestamp=captured_at,
+                    source_timestamp_epoch=int(captured_at.timestamp()),
                     captured_at=captured_at,
                     raw={"temperature": {}, "humidity": {}},
                 )
@@ -85,7 +85,7 @@ def test_password_login_allows_access_and_logout_revokes_token(api_client: TestC
     assert metrics_response.json()["hum"] == 48
     assert "sensor_ok" not in metrics_response.json()
     assert "external_sensor_ok" not in metrics_response.json()
-    assert metrics_response.json()["metric_timestamp"] is None
+    assert metrics_response.json()["metric_timestamp"] is not None
 
     legacy_response = api_client.get(
         "/api/v1/weather/latest",
@@ -98,7 +98,7 @@ def test_password_login_allows_access_and_logout_revokes_token(api_client: TestC
         "hum": 48,
         "external_hum": None,
         "external_temp": None,
-        "metric_timestamp": None,
+        "metric_timestamp": metrics_response.json()["metric_timestamp"],
         "external_metric_timestamp": None,
         "captured_at": metrics_response.json()["captured_at"],
         "external_captured_at": None,

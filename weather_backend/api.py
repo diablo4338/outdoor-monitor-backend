@@ -1,10 +1,11 @@
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +15,7 @@ from weather_backend.database import get_session
 from weather_backend.models import ExternalWeatherSnapshot, RevokedToken, WeatherSnapshot
 from weather_backend.schemas import (
     AppReleaseOut,
+    ApiErrorOut,
     ExternalWeatherSnapshotOut,
     GoogleLoginIn,
     PasswordLoginIn,
@@ -34,6 +36,28 @@ from weather_backend.security import (
 )
 
 app = FastAPI(title="Smart Watering Weather API", version="2.0.0")
+
+
+class ControlledApiError(Exception):
+    def __init__(self, *, code: str, message: str, clear_data: bool) -> None:
+        self.code = code
+        self.message = message
+        self.clear_data = clear_data
+
+
+@app.exception_handler(ControlledApiError)
+async def controlled_api_error_handler(
+    _: Request,
+    error: ControlledApiError,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content={
+            "code": error.code,
+            "message": error.message,
+            "clear_data": error.clear_data,
+        },
+    )
 
 app.add_middleware(
     # Starlette's factory protocol declares ``app`` as positional-only, while
@@ -118,6 +142,34 @@ async def _latest_primary_snapshot(
         .limit(1)
     )
     return result.scalar_one_or_none()
+
+
+def _ensure_sensor_available(
+    snapshot: WeatherSnapshot | ExternalWeatherSnapshot | None,
+) -> None:
+    now_timestamp = datetime.now(tz=UTC).timestamp()
+    if snapshot is not None and snapshot.raw is None:
+        raise ControlledApiError(
+            code="metrics_server_unavailable",
+            message="Сервер с метриками не отвечает.",
+            clear_data=True,
+        )
+    source_timestamp = snapshot.source_timestamp if snapshot is not None else None
+    is_stale = source_timestamp is None or (
+        now_timestamp - source_timestamp.timestamp()
+        > api_settings.sensor_stale_after_seconds
+    )
+    if (
+        snapshot is None
+        or snapshot.temperature is None
+        or snapshot.humidity is None
+        or is_stale
+    ):
+        raise ControlledApiError(
+            code="sensor_unavailable",
+            message="Датчик не отвечает. Замените батарейки.",
+            clear_data=True,
+        )
 
 
 def _weather_snapshot_out(
@@ -214,17 +266,18 @@ async def logout(
     await session.commit()
 
 
-@app.get("/api/v1/weather/primary/latest", response_model=PrimaryWeatherSnapshotOut)
+@app.get(
+    "/api/v1/weather/primary/latest",
+    response_model=PrimaryWeatherSnapshotOut,
+    responses={status.HTTP_400_BAD_REQUEST: {"model": ApiErrorOut}},
+)
 async def latest_primary_weather(
     _: Annotated[dict, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> PrimaryWeatherSnapshotOut:
     snapshot = await _latest_primary_snapshot(session)
-    if snapshot is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No primary weather snapshots have been captured yet",
-        )
+    _ensure_sensor_available(snapshot)
+    assert snapshot is not None
     return PrimaryWeatherSnapshotOut(
         id=snapshot.id,
         temp=snapshot.temperature,
@@ -254,17 +307,18 @@ async def latest_weather(
     return _weather_snapshot_out(snapshot, external_snapshot)
 
 
-@app.get("/api/v1/weather/external/latest", response_model=ExternalWeatherSnapshotOut)
+@app.get(
+    "/api/v1/weather/external/latest",
+    response_model=ExternalWeatherSnapshotOut,
+    responses={status.HTTP_400_BAD_REQUEST: {"model": ApiErrorOut}},
+)
 async def latest_external_weather(
     _: Annotated[dict, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> ExternalWeatherSnapshotOut:
     snapshot = await _latest_external_snapshot(session)
-    if snapshot is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No external weather snapshots have been captured yet",
-        )
+    _ensure_sensor_available(snapshot)
+    assert snapshot is not None
     return ExternalWeatherSnapshotOut(
         id=snapshot.id,
         external_temp=snapshot.temperature,

@@ -116,6 +116,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PrimaryWeatherSnapshotOut'
+        '400':
+          description: Controlled sensor error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorOut'
       security:
       - HTTPBearer: []
   /api/v1/weather/latest:
@@ -144,10 +150,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExternalWeatherSnapshotOut'
+        '400':
+          description: Controlled sensor error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorOut'
       security:
       - HTTPBearer: []
 components:
   schemas:
+    ApiErrorOut:
+      properties:
+        code:
+          type: string
+          title: Code
+        message:
+          type: string
+          title: Message
+        clear_data:
+          type: boolean
+          title: Clear Data
+          default: false
+      type: object
+      required:
+      - code
+      - message
+      title: ApiErrorOut
     AppReleaseOut:
       properties:
         version_name:
@@ -386,4 +415,3 @@ components:
     HTTPBearer:
       type: http
       scheme: bearer
-

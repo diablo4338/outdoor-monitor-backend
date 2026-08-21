@@ -39,6 +39,12 @@ class ExternalWeatherSnapshotOut(BaseModel):
     external_captured_at: datetime
 
 
+class ApiErrorOut(BaseModel):
+    code: str
+    message: str
+    clear_data: bool = False
+
+
 class GoogleLoginIn(BaseModel):
     id_token: str
 

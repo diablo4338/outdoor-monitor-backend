@@ -18,7 +18,6 @@ class WorkerSettings(ProjectSettings):
     prometheus_external_humidity_query: str = "esp32_outdoor_sensor_external_humidity[90m]"
     prometheus_timeout_seconds: float = 5.0
     snapshot_interval_seconds: int = 30
-    external_snapshot_interval_seconds: int = 30
 
 
 class AuthSettings(ProjectSettings):
@@ -43,6 +42,7 @@ class ApiSettings(ProjectSettings):
     cors_origins: str = "*"
     app_releases_dir: str = "/app/releases"
     app_public_base_url: str = ""
+    sensor_stale_after_seconds: int = 120
 
     @property
     def cors_origin_list(self) -> list[str]:

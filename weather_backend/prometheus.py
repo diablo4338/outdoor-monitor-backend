@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -87,10 +88,13 @@ class PrometheusClient:
             response.raise_for_status()
             return await response.json()
 
-    async def fetch_sensor(self, temp_query: str, humidity_query: str) -> SensorReading:
-        async with aiohttp.ClientSession() as session:
-            temp_raw = await self._query(session, temp_query)
-            humidity_raw = await self._query(session, humidity_query)
+    async def fetch_sensor(self, temp_query: str, humidity_query: str) -> SensorReading | None:
+        try:
+            async with aiohttp.ClientSession() as session:
+                temp_raw = await self._query(session, temp_query)
+                humidity_raw = await self._query(session, humidity_query)
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            return None
 
         temp = _latest_metric_point(temp_raw)
         humidity = _latest_metric_point(humidity_raw)
@@ -110,8 +114,12 @@ class PrometheusClient:
             humidity=humidity.value,
             source_timestamp=max(timestamps) if timestamps else None,
             source_timestamp_epoch=max(timestamp_epochs) if timestamp_epochs else None,
-            raw={"temperature": temp_raw, "humidity": humidity_raw},
+            raw=(
+                {"temperature": temp_raw, "humidity": humidity_raw}
+                if temp.value is not None or humidity.value is not None
+                else {}
+            ),
         )
 
-    async def fetch_weather(self, temp_query: str, humidity_query: str) -> SensorReading:
+    async def fetch_weather(self, temp_query: str, humidity_query: str) -> SensorReading | None:
         return await self.fetch_sensor(temp_query=temp_query, humidity_query=humidity_query)

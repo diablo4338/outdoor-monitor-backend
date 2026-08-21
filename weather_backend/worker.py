@@ -6,30 +6,58 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from weather_backend.config import worker_settings
 from weather_backend.database import SessionLocal
-from weather_backend.models import WeatherSnapshot
+from weather_backend.models import ExternalWeatherSnapshot, WeatherSnapshot
 from weather_backend.prometheus import PrometheusClient
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
 
-async def capture_snapshot(session: AsyncSession, client: PrometheusClient) -> WeatherSnapshot:
-    reading = await client.fetch_weather(
-        temp_query=worker_settings.prometheus_temp_query,
-        humidity_query=worker_settings.prometheus_humidity_query,
+async def capture_snapshots(
+    session: AsyncSession,
+    client: PrometheusClient,
+) -> tuple[WeatherSnapshot, ExternalWeatherSnapshot]:
+    primary_reading, external_reading = await asyncio.gather(
+        client.fetch_weather(
+            temp_query=worker_settings.prometheus_temp_query,
+            humidity_query=worker_settings.prometheus_humidity_query,
+        ),
+        client.fetch_sensor(
+            temp_query=worker_settings.prometheus_external_temp_query,
+            humidity_query=worker_settings.prometheus_external_humidity_query,
+        ),
     )
-    snapshot = WeatherSnapshot(
-        temperature=reading.temperature,
-        humidity=reading.humidity,
-        source_timestamp=reading.source_timestamp,
-        source_timestamp_epoch=reading.source_timestamp_epoch,
-        captured_at=datetime.now(tz=UTC),
-        raw=reading.raw,
+    captured_at = datetime.now(tz=UTC)
+    primary_snapshot = WeatherSnapshot(
+        temperature=primary_reading.temperature if primary_reading else None,
+        humidity=primary_reading.humidity if primary_reading else None,
+        source_timestamp=primary_reading.source_timestamp if primary_reading else None,
+        source_timestamp_epoch=primary_reading.source_timestamp_epoch if primary_reading else None,
+        captured_at=captured_at,
+        raw=primary_reading.raw if primary_reading else None,
     )
-    session.add(snapshot)
+    external_snapshot = ExternalWeatherSnapshot(
+        temperature=external_reading.temperature if external_reading else None,
+        humidity=external_reading.humidity if external_reading else None,
+        source_timestamp=external_reading.source_timestamp if external_reading else None,
+        source_timestamp_epoch=external_reading.source_timestamp_epoch if external_reading else None,
+        captured_at=captured_at,
+        raw=external_reading.raw if external_reading else None,
+    )
+    session.add_all((primary_snapshot, external_snapshot))
     await session.commit()
-    await session.refresh(snapshot)
-    return snapshot
+    await session.refresh(primary_snapshot)
+    await session.refresh(external_snapshot)
+    return primary_snapshot, external_snapshot
+
+
+def _snapshot_log_values(snapshot: WeatherSnapshot | ExternalWeatherSnapshot) -> tuple:
+    return (
+        snapshot.id,
+        snapshot.temperature,
+        snapshot.humidity,
+        snapshot.source_timestamp,
+    )
 
 
 async def run_forever() -> None:
@@ -41,13 +69,12 @@ async def run_forever() -> None:
     while True:
         try:
             async with SessionLocal() as session:
-                snapshot = await capture_snapshot(session, client)
+                primary, external = await capture_snapshots(session, client)
                 logger.info(
-                    "captured weather snapshot id=%s temp=%s hum=%s source_timestamp=%s",
-                    snapshot.id,
-                    snapshot.temperature,
-                    snapshot.humidity,
-                    snapshot.source_timestamp,
+                    "captured snapshots primary=(id=%s temp=%s hum=%s source_timestamp=%s) "
+                    "external=(id=%s temp=%s hum=%s source_timestamp=%s)",
+                    *_snapshot_log_values(primary),
+                    *_snapshot_log_values(external),
                 )
         except Exception:
             logger.exception("failed to capture weather snapshot")

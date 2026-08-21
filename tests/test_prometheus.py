@@ -5,9 +5,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from weather_backend.external_worker import capture_snapshot
-from weather_backend.models import Base, ExternalWeatherSnapshot
+from weather_backend.models import Base, ExternalWeatherSnapshot, WeatherSnapshot
 from weather_backend.prometheus import PrometheusClient, SensorReading
+from weather_backend.worker import capture_snapshots
 
 
 def _prometheus_payload(*points: tuple[int, str]) -> dict:
@@ -51,7 +51,33 @@ def test_prometheus_client_reads_latest_temperature_and_humidity(monkeypatch) ->
     asyncio.run(run_test())
 
 
-def test_external_worker_persists_prometheus_reading() -> None:
+def test_prometheus_client_distinguishes_empty_metrics_from_unavailable_server(monkeypatch) -> None:
+    async def empty_query(self, session, query: str) -> dict:
+        return {"status": "success", "data": {"result": []}}
+
+    monkeypatch.setattr(PrometheusClient, "_query", empty_query)
+
+    async def read_empty() -> None:
+        client = PrometheusClient(base_url="http://prometheus:9090", timeout_seconds=5)
+        reading = await client.fetch_sensor("temp-query", "humidity-query")
+        assert reading is not None
+        assert reading.raw == {}
+
+    asyncio.run(read_empty())
+
+    async def unavailable_query(self, session, query: str) -> dict:
+        raise aiohttp.ClientConnectionError("unavailable")
+
+    monkeypatch.setattr(PrometheusClient, "_query", unavailable_query)
+
+    async def read_unavailable() -> None:
+        client = PrometheusClient(base_url="http://prometheus:9090", timeout_seconds=5)
+        assert await client.fetch_sensor("temp-query", "humidity-query") is None
+
+    asyncio.run(read_unavailable())
+
+
+def test_worker_persists_prometheus_readings() -> None:
     engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -73,16 +99,18 @@ def test_external_worker_persists_prometheus_reading() -> None:
                 raw={"temperature": {"ok": True}, "humidity": {"ok": True}},
             )
 
+        async def fetch_weather(self, temp_query: str, humidity_query: str) -> SensorReading:
+            return await self.fetch_sensor(temp_query, humidity_query)
+
     async def run_test() -> None:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
 
         fake_client = FakePrometheusClient()
         async with session_factory() as session:
-            snapshot = await capture_snapshot(session, fake_client)
-            assert snapshot.id == 1
-            assert snapshot.temperature == 7.5
-            assert snapshot.humidity == 81
+            primary, external = await capture_snapshots(session, fake_client)
+            assert primary.temperature == 7.5
+            assert external.temperature == 7.5
 
         async with session_factory() as session:
             result = await session.execute(select(ExternalWeatherSnapshot))
@@ -90,7 +118,14 @@ def test_external_worker_persists_prometheus_reading() -> None:
             assert saved.source_timestamp_epoch == 300
             assert saved.raw == {"temperature": {"ok": True}, "humidity": {"ok": True}}
 
+            primary_result = await session.execute(select(WeatherSnapshot))
+            assert primary_result.scalar_one().humidity == 81
+
         assert fake_client.calls == [
+            (
+                "esp32_outdoor_sensor_temp[90m]",
+                "esp32_outdoor_sensor_humidity[90m]",
+            ),
             (
                 "esp32_outdoor_sensor_external_temp[90m]",
                 "esp32_outdoor_sensor_external_humidity[90m]",
@@ -101,3 +136,4 @@ def test_external_worker_persists_prometheus_reading() -> None:
         asyncio.run(run_test())
     finally:
         asyncio.run(engine.dispose())
+import aiohttp

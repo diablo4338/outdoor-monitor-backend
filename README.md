@@ -8,9 +8,8 @@ and checks for application updates.
 System components:
 
 - `weather_backend` — HTTP API, authentication, and sensor snapshots;
-- `snapshot-worker` — primary sensor data collection;
-- `external-snapshot-worker` — independent external sensor data collection;
-- `client` — Android application;
+- `snapshot-worker` — primary and external sensor data collection from Prometheus;
+- `outdoor-monitor-android` — Android application;
 - `docker` — local and production infrastructure;
 - `alembic` — database migrations.
 
@@ -18,4 +17,4 @@ System components:
 
 - [Backend and API](weather_backend/README.md)
 - [Docker, configuration, and operations](docker/README.md)
-- [Android client, debug builds, and release publishing](client/README.md)
+- [Android client, debug builds, and release publishing](outdoor-monitor-android/README.md)

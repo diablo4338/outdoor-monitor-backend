@@ -8,11 +8,42 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from weather_backend.api import (
+    ControlledApiError,
+    _ensure_sensor_available,
     latest_external_weather,
     latest_primary_weather,
     latest_weather,
 )
 from weather_backend.models import Base, ExternalWeatherSnapshot, WeatherSnapshot
+
+
+def test_sensor_error_distinguishes_prometheus_failure_from_missing_metrics() -> None:
+    now = datetime.now(tz=UTC)
+    unavailable_snapshot = WeatherSnapshot(
+        temperature=18,
+        humidity=45,
+        source_timestamp=now,
+        source_timestamp_epoch=int(now.timestamp()),
+        captured_at=now,
+        raw=None,
+    )
+    with pytest.raises(ControlledApiError) as unavailable_error:
+        _ensure_sensor_available(unavailable_snapshot)
+    assert unavailable_error.value.code == "metrics_server_unavailable"
+    assert unavailable_error.value.message == "Сервер с метриками не отвечает."
+    assert unavailable_error.value.clear_data is True
+
+    missing_metrics_snapshot = WeatherSnapshot(
+        temperature=None,
+        humidity=None,
+        source_timestamp=None,
+        source_timestamp_epoch=None,
+        captured_at=now,
+        raw={},
+    )
+    with pytest.raises(ControlledApiError) as sensor_error:
+        _ensure_sensor_available(missing_metrics_snapshot)
+    assert sensor_error.value.code == "sensor_unavailable"
 
 
 def test_latest_weather_keeps_primary_and_external_sensors_independent() -> None:
@@ -51,9 +82,10 @@ def test_latest_weather_keeps_primary_and_external_sensors_independent() -> None
             assert legacy_external_only.external_temp == 23
             assert legacy_external_only.external_hum == 61
 
-            with pytest.raises(HTTPException) as exc_info:
+            with pytest.raises(ControlledApiError) as exc_info:
                 await latest_primary_weather({}, session)
-            assert exc_info.value.status_code == 404
+            assert exc_info.value.code == "sensor_unavailable"
+            assert exc_info.value.clear_data is True
 
             await session.execute(delete(ExternalWeatherSnapshot))
             session.add(
@@ -78,16 +110,17 @@ def test_latest_weather_keeps_primary_and_external_sensors_independent() -> None
             assert legacy_primary_only.external_temp is None
             assert legacy_primary_only.external_hum is None
 
-            with pytest.raises(HTTPException) as exc_info:
+            with pytest.raises(ControlledApiError) as exc_info:
                 await latest_external_weather({}, session)
-            assert exc_info.value.status_code == 404
+            assert exc_info.value.code == "sensor_unavailable"
+            assert exc_info.value.clear_data is True
 
             await session.execute(delete(WeatherSnapshot))
             await session.commit()
 
-            with pytest.raises(HTTPException) as exc_info:
+            with pytest.raises(ControlledApiError) as exc_info:
                 await latest_primary_weather({}, session)
-            assert exc_info.value.status_code == 404
+            assert exc_info.value.code == "sensor_unavailable"
 
             with pytest.raises(HTTPException) as exc_info:
                 await latest_weather({}, session)

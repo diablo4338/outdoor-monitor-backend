@@ -22,7 +22,7 @@ class WeatherSnapshot(Base):
     source_timestamp: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     source_timestamp_epoch: Mapped[int | None] = mapped_column(Integer, nullable=True)
     captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    raw: Mapped[dict] = mapped_column(JSON, nullable=False)
+    raw: Mapped[dict | None] = mapped_column(JSON, nullable=False)
 
 
 class ExternalWeatherSnapshot(Base):
@@ -39,7 +39,7 @@ class ExternalWeatherSnapshot(Base):
     source_timestamp: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     source_timestamp_epoch: Mapped[int | None] = mapped_column(Integer, nullable=True)
     captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    raw: Mapped[dict] = mapped_column(JSON, nullable=False)
+    raw: Mapped[dict | None] = mapped_column(JSON, nullable=False)
 
 
 class User(Base):

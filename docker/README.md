@@ -25,7 +25,6 @@ Important variables:
 - `API_PORT` — API port published on the host;
 - `DATABASE_URL` — database connection URL;
 - `PROMETHEUS_BASE_URL` and `PROMETHEUS_*_QUERY` — metric sources;
-- `SENSOR_STALE_AFTER_SECONDS` — maximum source-metric age before the API clears it;
 - `JWT_SECRET`, `GOOGLE_CLIENT_IDS`, and `GOOGLE_ALLOWED_EMAILS` — authentication;
 - `APP_RELEASES_PATH` — host release directory;
 - `APP_PUBLIC_BASE_URL` — public API URL; when empty, it is derived from the request.

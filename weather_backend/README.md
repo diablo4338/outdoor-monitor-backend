@@ -26,8 +26,8 @@ to the Android client. One worker collects both metric sets from Prometheus each
 `metric_timestamp` and `external_metric_timestamp` contain source metric timestamps
 and are intended only for display.
 
-If a sensor has no complete reading or its source timestamp is older than
-`SENSOR_STALE_AFTER_SECONDS`, its endpoint returns HTTP 400 with a controlled error:
+If Prometheus returns no complete sensor reading for the configured query window,
+its endpoint returns HTTP 400 with a controlled error:
 
 ```json
 {"code":"sensor_unavailable","message":"Датчик не отвечает. Замените батарейки.","clear_data":true}

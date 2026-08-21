@@ -1,5 +1,4 @@
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, cast
 
@@ -147,23 +146,16 @@ async def _latest_primary_snapshot(
 def _ensure_sensor_available(
     snapshot: WeatherSnapshot | ExternalWeatherSnapshot | None,
 ) -> None:
-    now_timestamp = datetime.now(tz=UTC).timestamp()
     if snapshot is not None and snapshot.raw is None:
         raise ControlledApiError(
             code="metrics_server_unavailable",
             message="Сервер с метриками не отвечает.",
             clear_data=True,
         )
-    source_timestamp = snapshot.source_timestamp if snapshot is not None else None
-    is_stale = source_timestamp is None or (
-        now_timestamp - source_timestamp.timestamp()
-        > api_settings.sensor_stale_after_seconds
-    )
     if (
         snapshot is None
         or snapshot.temperature is None
         or snapshot.humidity is None
-        or is_stale
     ):
         raise ControlledApiError(
             code="sensor_unavailable",

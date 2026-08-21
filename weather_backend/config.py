@@ -42,7 +42,6 @@ class ApiSettings(ProjectSettings):
     cors_origins: str = "*"
     app_releases_dir: str = "/app/releases"
     app_public_base_url: str = ""
-    sensor_stale_after_seconds: int = 120
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -1,7 +1,6 @@
 name: weather
 
 x-backend: &backend
-  image: weather-backend:local
   build:
     context: ..
     dockerfile: docker/Dockerfile

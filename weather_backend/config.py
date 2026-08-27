@@ -39,6 +39,8 @@ class AuthSettings(ProjectSettings):
 
 class ApiSettings(ProjectSettings):
     app_env: str = "development"
+    api_host: str = "0.0.0.0"
+    api_port: int = 8000
     cors_origins: str = "*"
     app_releases_dir: str = "/app/releases"
     app_public_base_url: str = ""

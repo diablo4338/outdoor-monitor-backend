@@ -21,7 +21,7 @@ weather_backend/
 └── config.py   # shared process configuration
 ```
 
-The API entrypoint is `weather_backend.api.application:app`. The snapshot worker
+The API process entrypoint is `python -m weather_backend.api`. The snapshot worker
 entrypoint is `weather_backend.collector.worker`, and database migrations live next
 to the persistence code under `weather_backend/storage/migrations`.
 

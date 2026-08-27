@@ -5,9 +5,9 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from weather_backend.config import worker_settings
-from weather_backend.database import SessionLocal
-from weather_backend.models import ExternalWeatherSnapshot, WeatherSnapshot
-from weather_backend.prometheus import PrometheusClient
+from weather_backend.collector.prometheus_client import PrometheusClient
+from weather_backend.storage.database import SessionLocal
+from weather_backend.storage.models import ExternalWeatherSnapshot, WeatherSnapshot
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)

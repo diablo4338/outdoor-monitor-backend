@@ -7,14 +7,14 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from weather_backend.api import (
-    ControlledApiError,
-    _ensure_sensor_available,
+from weather_backend.api.errors import ControlledApiError
+from weather_backend.api.routers.weather import (
     latest_external_weather,
     latest_primary_weather,
     latest_weather,
 )
-from weather_backend.models import Base, ExternalWeatherSnapshot, WeatherSnapshot
+from weather_backend.api.services.weather import ensure_sensor_available
+from weather_backend.storage.models import Base, ExternalWeatherSnapshot, WeatherSnapshot
 
 
 def test_sensor_error_distinguishes_prometheus_failure_from_missing_metrics() -> None:
@@ -28,7 +28,7 @@ def test_sensor_error_distinguishes_prometheus_failure_from_missing_metrics() ->
         raw=None,
     )
     with pytest.raises(ControlledApiError) as unavailable_error:
-        _ensure_sensor_available(unavailable_snapshot)
+        ensure_sensor_available(unavailable_snapshot)
     assert unavailable_error.value.code == "metrics_server_unavailable"
     assert unavailable_error.value.message == "Сервер с метриками не отвечает."
     assert unavailable_error.value.clear_data is True
@@ -42,7 +42,7 @@ def test_sensor_error_distinguishes_prometheus_failure_from_missing_metrics() ->
         raw={},
     )
     with pytest.raises(ControlledApiError) as sensor_error:
-        _ensure_sensor_available(missing_metrics_snapshot)
+        ensure_sensor_available(missing_metrics_snapshot)
     assert sensor_error.value.code == "sensor_unavailable"
 
 

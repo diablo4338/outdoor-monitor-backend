@@ -1,4 +1,4 @@
-"""create revoked tokens
+"""Create revoked tokens.
 
 Revision ID: 202607200005
 Revises: 202607200004

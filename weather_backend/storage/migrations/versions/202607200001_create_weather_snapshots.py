@@ -1,4 +1,4 @@
-"""create weather snapshots
+"""Create weather snapshots.
 
 Revision ID: 202607200001
 Revises:

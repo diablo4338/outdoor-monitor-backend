@@ -6,10 +6,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from weather_backend.api import app
-from weather_backend.database import get_session
-from weather_backend.models import Base, WeatherSnapshot, User
-from weather_backend.passwords import hash_password
+from weather_backend.api.application import app
+from weather_backend.auth.password_hashing import hash_password
+from weather_backend.storage.database import get_session
+from weather_backend.storage.models import Base, User, WeatherSnapshot
 
 
 @pytest.fixture
@@ -133,7 +133,10 @@ def test_google_login_uses_verified_identity(api_client: TestClient, monkeypatch
         assert token == "google-id-token"
         return {"sub": "google-subject", "email": "alice@example.com"}
 
-    monkeypatch.setattr("weather_backend.api.verify_google_id_token", fake_verify_google_id_token)
+    monkeypatch.setattr(
+        "weather_backend.api.routers.auth.verify_google_id_token",
+        fake_verify_google_id_token,
+    )
 
     response = api_client.post("/auth/google", json={"id_token": "google-id-token"})
 

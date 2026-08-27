@@ -3,7 +3,7 @@ import json
 
 from fastapi.testclient import TestClient
 
-from weather_backend.api import app
+from weather_backend.api.application import app
 from weather_backend.config import api_settings
 
 

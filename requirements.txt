@@ -7,4 +7,5 @@ pydantic-settings==2.14.2
 python-jose[cryptography]==3.5.0
 requests==2.34.2
 SQLAlchemy==2.0.51
+starlette==0.47.3
 uvicorn[standard]==0.51.0

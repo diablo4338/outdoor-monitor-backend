@@ -5,9 +5,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from weather_backend.models import Base, ExternalWeatherSnapshot, WeatherSnapshot
-from weather_backend.prometheus import PrometheusClient, SensorReading
-from weather_backend.worker import capture_snapshots
+from weather_backend.collector.prometheus_client import PrometheusClient, SensorReading
+from weather_backend.collector.worker import capture_snapshots
+from weather_backend.storage.models import Base, ExternalWeatherSnapshot, WeatherSnapshot
 
 
 def _prometheus_payload(*points: tuple[int, str]) -> dict:

@@ -5,9 +5,9 @@ from getpass import getpass
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
-from weather_backend.database import SessionLocal
-from weather_backend.models import User
-from weather_backend.passwords import hash_password
+from weather_backend.auth.password_hashing import hash_password
+from weather_backend.storage.database import SessionLocal
+from weather_backend.storage.models import User
 
 
 def _normalize_username(username: str) -> str:

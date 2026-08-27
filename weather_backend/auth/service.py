@@ -11,9 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from weather_backend.config import AuthSettings
-from weather_backend.database import get_session
-from weather_backend.models import RevokedToken, User
-from weather_backend.passwords import verify_password
+from weather_backend.auth.password_hashing import verify_password
+from weather_backend.storage.database import get_session
+from weather_backend.storage.models import RevokedToken, User
 
 bearer_scheme = HTTPBearer(auto_error=False)
 auth_settings = AuthSettings()

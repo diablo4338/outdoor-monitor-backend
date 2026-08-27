@@ -1,4 +1,4 @@
-"""create external weather snapshots
+"""Create external weather snapshots.
 
 Revision ID: 202607200004
 Revises: 202607200003

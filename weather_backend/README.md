@@ -10,6 +10,21 @@ to the Android client. One worker collects both metric sets from Prometheus each
 - `migrate` — Alembic migration runner;
 - `cli` — password-authentication user management.
 
+## Package structure
+
+```text
+weather_backend/
+├── api/        # FastAPI application, routers, middleware, DTOs, API services
+├── auth/       # OAuth/JWT, password hashing, and user-management CLI
+├── collector/  # Prometheus HTTP client and snapshot worker
+├── storage/    # SQLAlchemy sessions, models, and Alembic migrations
+└── config.py   # shared process configuration
+```
+
+The API entrypoint is `weather_backend.api.application:app`. The snapshot worker
+entrypoint is `weather_backend.collector.worker`, and database migrations live next
+to the persistence code under `weather_backend/storage/migrations`.
+
 ## API
 
 - `GET /health` — API health status;
@@ -72,8 +87,8 @@ make local-cli
 Inside the CLI container:
 
 ```bash
-python -m cli
-python -m cli add alice
-python -m cli list
-python -m cli delete alice
+python -m weather_backend.auth.cli
+python -m weather_backend.auth.cli add alice
+python -m weather_backend.auth.cli list
+python -m weather_backend.auth.cli delete alice
 ```

@@ -1,3 +1,5 @@
+"""Password hashing and verification primitives."""
+
 import hashlib
 from hmac import compare_digest
 import secrets

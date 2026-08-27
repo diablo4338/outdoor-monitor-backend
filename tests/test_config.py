@@ -24,7 +24,7 @@ def test_auth_settings_require_jwt_secret(monkeypatch: pytest.MonkeyPatch) -> No
         AuthSettings(_env_file=None)
 
 
-def test_cli_import_does_not_require_jwt_secret(tmp_path: Path) -> None:
+def test_auth_cli_import_does_not_require_jwt_secret(tmp_path: Path) -> None:
     project_root = Path(__file__).resolve().parents[1]
     environment = os.environ.copy()
     environment.pop("JWT_SECRET", None)
@@ -32,7 +32,7 @@ def test_cli_import_does_not_require_jwt_secret(tmp_path: Path) -> None:
     environment["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
 
     result = subprocess.run(
-        [sys.executable, "-c", "import cli"],
+        [sys.executable, "-c", "import weather_backend.auth.cli"],
         cwd=tmp_path,
         env=environment,
         check=False,

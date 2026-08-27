@@ -1,3 +1,5 @@
+"""Async client and response parser for the Prometheus HTTP API."""
+
 import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime

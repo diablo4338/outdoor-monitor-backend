@@ -39,7 +39,7 @@ restart:
 	$(COMPOSE) up -d --build --remove-orphans
 
 cli:
-	$(COMPOSE) exec cli python -m cli
+	$(COMPOSE) exec cli python -m weather_backend.auth.cli
 
 tag:
 	@test -n "$(TAG_NAME)" || (echo "Usage: make tag v1.2.3" >&2; exit 2)

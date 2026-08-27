@@ -11,4 +11,4 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 
 COPY . .
 
-CMD ["sh", "-c", "test -n \"$API_PORT\" && exec uvicorn weather_backend.api:app --host 0.0.0.0 --port \"$API_PORT\""]
+CMD ["sh", "-c", "test -n \"$API_PORT\" && exec uvicorn weather_backend.api.application:app --host 0.0.0.0 --port \"$API_PORT\""]

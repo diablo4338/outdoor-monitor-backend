@@ -41,7 +41,7 @@ services:
 
   snapshot-worker:
     <<: *backend
-    command: ["python", "-m", "weather_backend.worker"]
+    command: ["python", "-m", "weather_backend.collector.worker"]
     container_name: weather-backend-snapshot-worker
     restart: unless-stopped
     environment:

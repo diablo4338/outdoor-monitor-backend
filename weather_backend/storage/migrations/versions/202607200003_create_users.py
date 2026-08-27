@@ -1,4 +1,4 @@
-"""create users
+"""Create users.
 
 Revision ID: 202607200003
 Revises: 202607200002

@@ -1,3 +1,5 @@
+"""SQLAlchemy persistence models."""
+
 from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, Float, Index, Integer, JSON, String

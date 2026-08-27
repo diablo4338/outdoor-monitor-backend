@@ -1,4 +1,4 @@
-"""add source timestamp epoch
+"""Add source timestamp epoch.
 
 Revision ID: 202607200002
 Revises: 202607200001

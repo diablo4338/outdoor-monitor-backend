@@ -4,7 +4,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from weather_backend.models import Base
+from weather_backend.storage.models import Base
 
 config = context.config
 

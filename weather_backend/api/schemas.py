@@ -1,3 +1,5 @@
+"""Request and response models for the HTTP API."""
+
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict

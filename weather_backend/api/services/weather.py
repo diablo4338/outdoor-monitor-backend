@@ -1,7 +1,10 @@
+from time import perf_counter
+
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from weather_backend.api.errors import ControlledApiError
+from weather_backend.api.request_timing import record_request_timing
 from weather_backend.api.schemas import WeatherSnapshotOut
 from weather_backend.storage.models import ExternalWeatherSnapshot, WeatherSnapshot
 
@@ -9,22 +12,26 @@ from weather_backend.storage.models import ExternalWeatherSnapshot, WeatherSnaps
 async def latest_external_snapshot(
     session: AsyncSession,
 ) -> ExternalWeatherSnapshot | None:
+    started_at = perf_counter()
     result = await session.execute(
         select(ExternalWeatherSnapshot)
         .order_by(desc(ExternalWeatherSnapshot.captured_at))
         .limit(1)
     )
+    record_request_timing("external_snapshot_db", (perf_counter() - started_at) * 1000)
     return result.scalar_one_or_none()
 
 
 async def latest_primary_snapshot(
     session: AsyncSession,
 ) -> WeatherSnapshot | None:
+    started_at = perf_counter()
     result = await session.execute(
         select(WeatherSnapshot)
         .order_by(desc(WeatherSnapshot.captured_at))
         .limit(1)
     )
+    record_request_timing("primary_snapshot_db", (perf_counter() - started_at) * 1000)
     return result.scalar_one_or_none()
 
 

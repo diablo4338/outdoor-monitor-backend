@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 import secrets
+from time import perf_counter
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -11,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from weather_backend.config import AuthSettings
+from weather_backend.api.request_timing import record_request_timing
 from weather_backend.auth.password_hashing import verify_password
 from weather_backend.storage.database import get_session
 from weather_backend.storage.models import RevokedToken, User
@@ -93,8 +95,12 @@ async def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict:
+    started_at = perf_counter()
     payload = decode_bearer_credentials(credentials)
+    record_request_timing("jwt_decode", (perf_counter() - started_at) * 1000)
+    started_at = perf_counter()
     await ensure_token_not_revoked(session, payload)
+    record_request_timing("revocation_db", (perf_counter() - started_at) * 1000)
     return payload
 
 

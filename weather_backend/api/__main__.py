@@ -9,6 +9,7 @@ def main() -> None:
         host=api_settings.api_host,
         port=api_settings.api_port,
         access_log=False,
+        timeout_keep_alive=30,
     )
 
 
